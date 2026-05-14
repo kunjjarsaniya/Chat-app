@@ -1,0 +1,13 @@
+{
+  "name": "MitraX",
+  "short_name": "MitraX",
+  "description": "Privacy-first social messaging",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111B21",
+  "theme_color": "#00A884",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

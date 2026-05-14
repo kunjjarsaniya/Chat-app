@@ -1,78 +1,131 @@
-const express = require("express");
-const cors = require("cors");
-const dotenv = require("dotenv");
-const http = require("http");
-const { connectToDB } = require("./lib/db");
-const userRouter = require("./routes/userRoutes");
-const messageRouter = require("./routes/messageRoutes");
+const express = require('express');
+const cors = require('cors');
+const dotenv = require('dotenv');
+const http = require('http');
+const helmet = require('helmet');
+const cookieParser = require('cookie-parser');
 
-// Load environment variables
+const { connectToDB } = require('./lib/db');
+const { getAllowedOrigins } = require('./lib/utils');
+const { sanitizeMongo, sanitizeXss } = require('./middleware/sanitize');
+const { apiLimiter } = require('./middleware/rateLimiter');
+const { errorHandler } = require('./middleware/errorHandler');
+
+// Routes
+const userRouter         = require('./routes/userRoutes');
+const messageRouter      = require('./routes/messageRoutes');
+const conversationRouter = require('./routes/conversationRoutes');
+const followRouter       = require('./routes/followRoutes');
+const groupRouter        = require('./routes/groupRoutes');
+const statusRouter       = require('./routes/statusRoutes');
+const notificationRouter = require('./routes/notificationRoutes');
+const storyRouter        = require('./routes/storyRoutes');
+
+require('./lib/cloudinary');
+
+// ── Environment ──────────────────────────────────────────────
 dotenv.config();
 
-// Create Express app
+// ── App setup ────────────────────────────────────────────────
 const app = express();
+const allowedOrigins = getAllowedOrigins();
 
-// Middleware setup
-app.use(express.json({ limit: "4mb" }));
-app.use(cors());
+// Trust proxy (required for rate-limiter behind Render/Vercel load balancer)
+app.set('trust proxy', 1);
 
-// Routes setup
-app.use("/api/status", (req, res) => res.send("Server is live"));
-app.use("/api/auth", userRouter);
-app.use("/api/messages", messageRouter);
+// ── Security headers ─────────────────────────────────────────
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: process.env.NODE_ENV === 'production' ? undefined : false,
+}));
 
-// Error handling
-app.use((err, req, res, next) => {
-    console.error(err.stack);
-    res.status(500).send("Something broke!");
+// ── CORS ─────────────────────────────────────────────────────
+app.use(cors({
+    origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) {
+            return callback(null, true);
+        }
+        return callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true,
+}));
+
+// ── Body parsing ─────────────────────────────────────────────
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ limit: '10mb', extended: true }));
+app.use(cookieParser());
+
+// ── Input sanitization ───────────────────────────────────────
+app.use(sanitizeMongo);
+app.use(sanitizeXss);
+
+// ── Rate limiting (global) ───────────────────────────────────
+app.use('/api', apiLimiter);
+
+// ── Health check ─────────────────────────────────────────────
+app.get('/api/health', (req, res) => {
+    res.status(200).json({
+        success: true,
+        status: 'ok',
+        env: process.env.NODE_ENV || 'development',
+        timestamp: new Date().toISOString(),
+    });
 });
 
-// Initialize server and socket.io only in development
-let server;
-let io;
+// ── API routes ───────────────────────────────────────────────
+app.use('/api/auth',          userRouter);
+app.use('/api/conversations', conversationRouter);
+app.use('/api/messages',      messageRouter);
+app.use('/api/follow',        followRouter);
+app.use('/api/groups',        groupRouter);
+app.use('/api/status',        statusRouter);
+app.use('/api/notifications', notificationRouter);
+app.use('/api/stories',       storyRouter);
 
-// Connect to database and start server in development
+// ── 404 handler ──────────────────────────────────────────────
+app.use((req, res) => {
+    res.status(404).json({ success: false, message: 'Route not found.' });
+});
+
+// ── Global error handler (MUST be last) ─────────────────────
+app.use(errorHandler);
+
+// ── Server + Socket.io bootstrap ────────────────────────────
+let server;
+
 const startServer = async () => {
     try {
         await connectToDB();
-        
-        if (process.env.NODE_ENV !== "production") {
-            server = http.createServer(app);
-            
-            // Initialize socket.io
-            io = require('socket.io')(server, {
-                cors: {
-                    origin: '*',
-                }
-            });
-            
-            // Configure Cloudinary
-            const cloudinary = require('cloudinary').v2;
-            cloudinary.config({
-                cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-                api_key: process.env.CLOUDINARY_API_KEY,
-                api_secret: process.env.CLOUDINARY_API_SECRET
-            });
-            
-            // Setup socket server
-            const { setupSocketServer } = require('./socket/socketServer');
-            setupSocketServer(io);
-            
-            const PORT = process.env.PORT || 3000;
-            server.listen(PORT, () => {
-                console.log(`Server is running on port ${PORT}`);
-            });
-        }
-    } catch (error) {
-        console.error('Failed to start server:', error);
+
+        server = http.createServer(app);
+
+        const io = require('socket.io')(server, {
+            cors: {
+                origin: allowedOrigins,
+                credentials: true,
+            },
+            pingTimeout: 60000,
+            pingInterval: 25000,
+        });
+
+        const { setupSocketServer } = require('./socket/socketServer');
+        setupSocketServer(io);
+        app.set('io', io);
+
+        const PORT = process.env.PORT || 3000;
+        server.listen(PORT, () => {
+            console.log(`[MitraX] Server running on port ${PORT} (${process.env.NODE_ENV || 'development'})`);
+        });
+
+    } catch (err) {
+        console.error('[MitraX] Failed to start server:', err);
         process.exit(1);
     }
 };
 
-// Start server in development
-if (process.env.NODE_ENV !== "production") {
+if (process.env.NODE_ENV !== 'test') {
     startServer();
 }
 
-// Export for Vercel serverless functions
+// Export for Vercel serverless / test imports
 module.exports = app;

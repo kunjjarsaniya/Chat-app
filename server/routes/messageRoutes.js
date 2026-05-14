@@ -1,12 +1,27 @@
-const express = require("express");
-const {protectRoute} = require("../middleware/auth");
-const {getUserForSidebar, getMessages, markMessageAsSeen, sendMessage} = require("../controllers/MessageController");
+const express = require('express');
+const { protectRoute } = require('../middleware/auth');
+const messageController = require('../controllers/message/messageController');
+const reactionController = require('../controllers/message/reactionController');
+const forwardController = require('../controllers/message/forwardController');
+const callController = require('../controllers/message/callController');
 
-const messageRouter = express.Router();
+const router = express.Router();
 
-messageRouter.get("/users", protectRoute, getUserForSidebar);
-messageRouter.get("/:id", protectRoute, getMessages);
-messageRouter.put("/mark-seen/:id", protectRoute, markMessageAsSeen);
-messageRouter.post("/send/:id", protectRoute, sendMessage);
+// All routes are protected
+router.use(protectRoute);
 
-module.exports = messageRouter;
+// Message CRUD
+router.get('/:conversationId', messageController.getMessages);
+router.post('/:conversationId', messageController.sendMessage);
+router.patch('/:id/edit', messageController.editMessage);
+router.delete('/:id', messageController.deleteMessage);
+
+// Special Message Actions
+router.post('/:id/react', reactionController.toggleReaction);
+router.post('/:id/forward', forwardController.forwardMessage);
+
+// Call Logs
+router.post('/calls/log', callController.createCallLog);
+router.get('/calls/history', callController.getCallLogs);
+
+module.exports = router;

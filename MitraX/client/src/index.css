@@ -1,0 +1,24 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@import "tailwindcss";
+@config "../tailwind.config.js";
+
+@layer base {
+  body {
+    @apply bg-background-primary text-text-primary font-sans antialiased min-h-screen selection:bg-brand-accent selection:text-brand-dark;
+  }
+}
+
+@layer components {
+  .input-field {
+    @apply w-full px-4 py-3 bg-white border border-gray-200 rounded-lg text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-brand-accent focus:border-transparent transition-all shadow-sm;
+  }
+  
+  .btn-primary {
+    @apply w-full py-3 px-4 bg-brand hover:bg-brand-dark text-white font-medium rounded-lg shadow-md transition-all active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed;
+  }
+  
+  .btn-secondary {
+    @apply w-full py-3 px-4 bg-white hover:bg-gray-50 border border-gray-200 text-text-primary font-medium rounded-lg transition-all active:scale-[0.98];
+  }
+}

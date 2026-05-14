@@ -1,0 +1,13 @@
+node_modules/
+.env
+.DS_Store
+dist/
+build/
+*.log
+Old-Docs/
+backend_plan.md.resolved
+frontend_plan.md.resolved
+mitrax_implementation_plan.md.resolved
+mitrax_prd.html
+server/test_output.txt
+server/scratch/
