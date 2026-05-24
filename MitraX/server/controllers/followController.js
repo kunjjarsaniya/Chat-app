@@ -22,11 +22,11 @@ export const searchUsers = async (req, res) => {
     }
 
     const escaped = q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const prefixRegex = new RegExp('^' + escaped, 'i');
+    const exactRegex = new RegExp('^' + escaped + '$', 'i');
     const users = await User.find({
       $and: [
         { _id: { $ne: req.user._id } },
-        { $or: [{ username: prefixRegex }, { name: prefixRegex }] }
+        { username: exactRegex }
       ]
     }).select('name username avatarUrl bio followersCount followingCount isOnline lastSeen').limit(20);
 
@@ -134,7 +134,7 @@ export const sendFollowRequest = async (req, res) => {
     if (req.io) {
       req.io.to(`user:${targetUserId}`).emit('notification:new', notif);
       const fromUser = req.user;
-      req.io.emit('follow:request-sent', {
+      req.io.to(`user:${targetUserId}`).emit('follow:request-sent', {
         targetUserId,
         fromUserId: req.user._id,
         fromUsername: fromUser.username,
@@ -216,7 +216,7 @@ export const acceptFollowRequest = async (req, res) => {
 
     if (req.io) {
       req.io.to(`user:${followerId.toString()}`).emit('notification:new', notif);
-      req.io.emit('follow:accepted', {
+      req.io.to(`user:${followerId.toString()}`).emit('follow:accepted', {
         targetUserId: followerId.toString(),
         byUserId: followingId.toString()
       });
@@ -247,8 +247,7 @@ export const declineFollowRequest = async (req, res) => {
     await FollowRequest.findByIdAndDelete(request._id);
 
     if (req.io) {
-      req.io.emit('follow:declined', {
-        targetUserId: request.from.toString(),
+      req.io.to(`user:${request.from.toString()}`).emit('follow:declined', {
         byUserId: req.user._id.toString()
       });
     }

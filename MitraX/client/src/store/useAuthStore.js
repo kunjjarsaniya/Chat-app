@@ -14,7 +14,7 @@ export const useAuthStore = create((set) => ({
     try {
       const res = await axiosInstance.get('/auth/me');
       set({ authUser: res.data });
-    } catch (error) {
+    } catch {
       set({ authUser: null });
     } finally {
       set({ isCheckingAuth: false });

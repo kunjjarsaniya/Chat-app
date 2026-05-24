@@ -4,6 +4,10 @@ import Message from '../models/Message.js';
 import cloudinary from '../config/cloudinary.js';
 import streamifier from 'streamifier';
 
+// Configurable time limits (in milliseconds)
+const EDIT_TIME_LIMIT_MS = 15 * 60 * 1000;   // 15 minutes
+const DELETE_TIME_LIMIT_MS = 24 * 60 * 60 * 1000; // 24 hours
+
 export const getMessages = async (req, res) => {
   try {
     const conversationId = req.params.conversationId;
@@ -19,7 +23,11 @@ export const getMessages = async (req, res) => {
       return res.status(403).json({ message: 'Not a participant' });
     }
 
-    const filter = { conversationId };
+    const filter = {
+      conversationId,
+      // Server-side filter: exclude messages the current user deleted for themselves
+      deletedFor: { $ne: req.user._id }
+    };
     if (cursor) {
       filter._id = { $lt: new mongoose.Types.ObjectId(cursor) };
     }
@@ -27,12 +35,13 @@ export const getMessages = async (req, res) => {
     const messages = await Message.find(filter)
       .sort({ _id: -1 })
       .limit(limit + 1)
+      .populate('senderId', 'name username avatarUrl')
       .populate({
         path: 'replyTo',
-        select: 'content type mediaUrl senderId',
+        select: 'content type mediaUrl senderId deletedForEveryone',
         populate: { path: 'senderId', select: 'name' }
       })
-      .select('-deletedFor -deletedForEveryone');
+      .select('-deletedFor'); // Hide deletedFor array but KEEP deletedForEveryone
 
     const hasMore = messages.length > limit;
     if (hasMore) messages.pop();
@@ -80,6 +89,9 @@ export const sendMessage = async (req, res) => {
       content: content.trim()
     };
     if (replyTo) messageData.replyTo = replyTo;
+    if (conversation.disappearingDuration > 0) {
+      messageData.expiresAt = new Date(Date.now() + conversation.disappearingDuration * 1000);
+    }
 
     const message = await Message.create(messageData);
 
@@ -100,10 +112,10 @@ export const sendMessage = async (req, res) => {
       .populate('senderId', 'name username avatarUrl')
       .populate({
         path: 'replyTo',
-        select: 'content type mediaUrl senderId',
+        select: 'content type mediaUrl senderId deletedForEveryone',
         populate: { path: 'senderId', select: 'name' }
       })
-      .select('-deletedFor -deletedForEveryone');
+      .select('-deletedFor');
 
     if (req.io) {
       const roomName = `conversation:${conversationId}`;
@@ -146,9 +158,12 @@ export const sendMediaMessage = async (req, res) => {
       return res.status(403).json({ message: 'Not a participant' });
     }
 
-    let type = 'image';
-    let resourceType = 'image';
-    if (file.mimetype.startsWith('video/')) {
+    let type = 'file';
+    let resourceType = 'raw';
+    if (file.mimetype.startsWith('image/')) {
+      type = 'image';
+      resourceType = 'image';
+    } else if (file.mimetype.startsWith('video/')) {
       type = 'video';
       resourceType = 'video';
     } else if (file.mimetype.startsWith('audio/')) {
@@ -160,16 +175,20 @@ export const sendMediaMessage = async (req, res) => {
 
     const mediaUrl = result.secure_url;
     const mediaPublicId = result.public_id;
+    const originalName = file.originalname;
 
     const messageData = {
       conversationId,
       senderId: req.user._id,
       type,
-      content: req.body.caption || '',
+      content: req.body.caption || (type === 'file' ? originalName : ''),
       mediaUrl,
       mediaPublicId,
     };
     if (req.body.replyTo) messageData.replyTo = req.body.replyTo;
+    if (conversation.disappearingDuration > 0) {
+      messageData.expiresAt = new Date(Date.now() + conversation.disappearingDuration * 1000);
+    }
 
     const message = await Message.create(messageData);
 
@@ -189,10 +208,10 @@ export const sendMediaMessage = async (req, res) => {
       .populate('senderId', 'name username avatarUrl')
       .populate({
         path: 'replyTo',
-        select: 'content type mediaUrl senderId',
+        select: 'content type mediaUrl senderId deletedForEveryone',
         populate: { path: 'senderId', select: 'name' }
       })
-      .select('-deletedFor -deletedForEveryone');
+      .select('-deletedFor');
 
     if (req.io) {
       const roomName = `conversation:${conversationId}`;
@@ -205,6 +224,81 @@ export const sendMediaMessage = async (req, res) => {
   }
 };
 
+// ─── EDIT MESSAGE ────────────────────────────────────────────────
+export const editMessage = async (req, res) => {
+  try {
+    const messageId = req.params.messageId;
+    const { content } = req.body;
+
+    if (!content || content.trim().length === 0) {
+      return res.status(400).json({ message: 'Message content is required' });
+    }
+
+    if (content.length > 4096) {
+      return res.status(400).json({ message: 'Message too long (max 4096 characters)' });
+    }
+
+    const message = await Message.findById(messageId);
+    if (!message) {
+      return res.status(404).json({ message: 'Message not found' });
+    }
+
+    // Only the sender can edit
+    if (message.senderId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: 'Not your message' });
+    }
+
+    // Cannot edit deleted messages
+    if (message.deletedForEveryone) {
+      return res.status(400).json({ message: 'Cannot edit a deleted message' });
+    }
+
+    // Only text messages can be edited
+    if (message.type !== 'text') {
+      return res.status(400).json({ message: 'Only text messages can be edited' });
+    }
+
+    // Enforce time window
+    const age = Date.now() - new Date(message.createdAt).getTime();
+    if (age > EDIT_TIME_LIMIT_MS) {
+      return res.status(400).json({ message: 'Edit time window has expired (15 minutes)' });
+    }
+
+    // Atomic update with version check for race condition safety
+    const updated = await Message.findOneAndUpdate(
+      { _id: messageId, senderId: req.user._id, deletedForEveryone: false },
+      { $set: { content: content.trim(), editedAt: new Date() } },
+      { new: true }
+    )
+      .populate('senderId', 'name username avatarUrl')
+      .populate({
+        path: 'replyTo',
+        select: 'content type mediaUrl senderId deletedForEveryone',
+        populate: { path: 'senderId', select: 'name' }
+      })
+      .select('-deletedFor');
+
+    if (!updated) {
+      return res.status(409).json({ message: 'Message could not be updated (conflict)' });
+    }
+
+    if (req.io) {
+      const roomName = `conversation:${message.conversationId}`;
+      req.io.to(roomName).emit('message:edited', {
+        messageId: updated._id,
+        conversationId: message.conversationId,
+        content: updated.content,
+        editedAt: updated.editedAt
+      });
+    }
+
+    res.status(200).json(updated);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// ─── REACT TO MESSAGE ────────────────────────────────────────────
 export const reactToMessage = async (req, res) => {
   try {
     const messageId = req.params.messageId;
@@ -219,39 +313,57 @@ export const reactToMessage = async (req, res) => {
       return res.status(404).json({ message: 'Message not found' });
     }
 
+    // Block reacting to deleted messages
+    if (message.deletedForEveryone) {
+      return res.status(400).json({ message: 'Cannot react to a deleted message' });
+    }
+
     const existingIndex = message.reactions.findIndex(
       r => r.userId.toString() === req.user._id.toString()
     );
 
+    let action = 'added';
     if (existingIndex > -1) {
       if (message.reactions[existingIndex].emoji === emoji) {
         message.reactions.splice(existingIndex, 1);
+        action = 'removed';
       } else {
         message.reactions[existingIndex].emoji = emoji;
+        message.reactions[existingIndex].reactedAt = new Date();
+        action = 'updated';
       }
     } else {
-      message.reactions.push({ userId: req.user._id, emoji });
+      message.reactions.push({ userId: req.user._id, emoji, reactedAt: new Date() });
     }
 
     await message.save();
 
+    // Emit a lightweight reaction event (not the full message)
+    if (req.io) {
+      const conversation = await Conversation.findById(message.conversationId);
+      if (conversation) {
+        const roomName = `conversation:${message.conversationId}`;
+        req.io.to(roomName).emit('message:reacted', {
+          messageId: message._id,
+          conversationId: message.conversationId,
+          userId: req.user._id,
+          emoji: action === 'removed' ? null : emoji,
+          action,
+          reactions: message.reactions
+        });
+      }
+    }
+
+    // Return the full populated message for the HTTP caller
     const populated = await Message.findById(message._id)
       .populate('senderId', 'name username avatarUrl')
       .populate('reactions.userId', 'name username avatarUrl')
       .populate({
         path: 'replyTo',
-        select: 'content type mediaUrl senderId',
+        select: 'content type mediaUrl senderId deletedForEveryone',
         populate: { path: 'senderId', select: 'name' }
       })
-      .select('-deletedFor -deletedForEveryone');
-
-    if (req.io) {
-      const conversation = await Conversation.findById(message.conversationId);
-      if (conversation) {
-        const roomName = `conversation:${message.conversationId}`;
-        req.io.to(roomName).emit('message:reacted', populated);
-      }
-    }
+      .select('-deletedFor');
 
     res.status(200).json(populated);
   } catch (error) {
@@ -259,6 +371,7 @@ export const reactToMessage = async (req, res) => {
   }
 };
 
+// ─── DELETE FOR ME ───────────────────────────────────────────────
 export const deleteMessage = async (req, res) => {
   try {
     const messageId = req.params.messageId;
@@ -268,16 +381,22 @@ export const deleteMessage = async (req, res) => {
       return res.status(404).json({ message: 'Message not found' });
     }
 
+    // Verify user is a participant of this conversation
+    const conversation = await Conversation.findById(message.conversationId);
+    if (!conversation || !conversation.participants.some(p => p.equals(req.user._id))) {
+      return res.status(403).json({ message: 'Not a participant' });
+    }
+
     await Message.findByIdAndUpdate(messageId, {
       $addToSet: { deletedFor: req.user._id }
     });
 
+    // Emit ONLY to the deleting user's personal room so other users are unaffected
     if (req.io) {
-      const roomName = `conversation:${message.conversationId}`;
-      req.io.to(roomName).emit('message:deleted', {
+      req.io.to(`user:${req.user._id}`).emit('message:deleted', {
         messageId,
-        conversationId: message.conversationId,
-        userId: req.user._id
+        conversationId: message.conversationId.toString(),
+        userId: req.user._id.toString()
       });
     }
 
@@ -287,6 +406,7 @@ export const deleteMessage = async (req, res) => {
   }
 };
 
+// ─── DELETE FOR EVERYONE ─────────────────────────────────────────
 export const deleteMessageForEveryone = async (req, res) => {
   try {
     const messageId = req.params.messageId;
@@ -299,19 +419,45 @@ export const deleteMessageForEveryone = async (req, res) => {
       return res.status(403).json({ message: 'Not your message' });
     }
 
+    // Idempotency guard: prevent re-deleting
+    if (message.deletedForEveryone) {
+      return res.status(400).json({ message: 'Message already deleted for everyone' });
+    }
+
+    // Time limit enforcement
     const age = Date.now() - new Date(message.createdAt).getTime();
-    if (age > 24 * 60 * 60 * 1000) {
+    if (age > DELETE_TIME_LIMIT_MS) {
       return res.status(400).json({ message: 'Can only delete messages within 24 hours' });
     }
 
+    // Clean up media from Cloudinary if present
+    if (message.mediaPublicId) {
+      try {
+        const resourceType = message.type === 'image' ? 'image'
+          : (message.type === 'video' || message.type === 'audio') ? 'video'
+          : 'raw';
+        await cloudinary.uploader.destroy(message.mediaPublicId, { resource_type: resourceType });
+      } catch {
+        // Non-fatal: media cleanup failure shouldn't block deletion
+      }
+    }
+
+    // Actually clear the content in DB (soft delete with content wipe)
     message.deletedForEveryone = true;
+    message.content = '';
+    message.mediaUrl = '';
+    message.mediaPublicId = '';
+    message.thumbnail = '';
+    message.type = 'text';
+    message.reactions = [];
+    message.editedAt = null;
     await message.save();
 
     if (req.io) {
       const roomName = `conversation:${message.conversationId}`;
       req.io.to(roomName).emit('message:deleted-everyone', {
         messageId,
-        conversationId: message.conversationId
+        conversationId: message.conversationId.toString()
       });
     }
 
@@ -321,6 +467,7 @@ export const deleteMessageForEveryone = async (req, res) => {
   }
 };
 
+// ─── FORWARD MESSAGE ─────────────────────────────────────────────
 export const forwardMessage = async (req, res) => {
   try {
     const messageId = req.params.messageId;
@@ -335,6 +482,11 @@ export const forwardMessage = async (req, res) => {
       return res.status(404).json({ message: 'Message not found' });
     }
 
+    // Cannot forward deleted messages
+    if (original.deletedForEveryone) {
+      return res.status(400).json({ message: 'Cannot forward a deleted message' });
+    }
+
     const targetConversation = await Conversation.findById(conversationId);
     if (!targetConversation) {
       return res.status(404).json({ message: 'Target conversation not found' });
@@ -343,15 +495,21 @@ export const forwardMessage = async (req, res) => {
       return res.status(403).json({ message: 'Not a participant in target conversation' });
     }
 
-    const forwardedMessage = await Message.create({
+    const messageData = {
       conversationId,
       senderId: req.user._id,
       type: original.type,
       content: original.content || '',
       mediaUrl: original.mediaUrl || '',
-      mediaPublicId: original.mediaPublicId || '',
+      mediaPublicId: '', // Don't link to original's cloudinary asset
       forwardedFrom: original.senderId,
-    });
+      isForwarded: true
+    };
+    if (targetConversation.disappearingDuration > 0) {
+      messageData.expiresAt = new Date(Date.now() + targetConversation.disappearingDuration * 1000);
+    }
+
+    const forwardedMessage = await Message.create(messageData);
 
     targetConversation.lastMessage = forwardedMessage._id;
     targetConversation.lastMessageAt = new Date();
@@ -368,12 +526,7 @@ export const forwardMessage = async (req, res) => {
     const populated = await Message.findById(forwardedMessage._id)
       .populate('senderId', 'name username avatarUrl')
       .populate('forwardedFrom', 'name username avatarUrl')
-      .populate({
-        path: 'replyTo',
-        select: 'content type mediaUrl senderId',
-        populate: { path: 'senderId', select: 'name' }
-      })
-      .select('-deletedFor -deletedForEveryone');
+      .select('-deletedFor');
 
     if (req.io) {
       const roomName = `conversation:${conversationId}`;

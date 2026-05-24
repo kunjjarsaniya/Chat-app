@@ -8,13 +8,24 @@ const imageFilter = (req, file, cb) => {
   cb(new Error('Only image files (JPEG, PNG, GIF, WebP) are allowed'), false);
 };
 
+const ALLOWED_MEDIA_TYPES = [
+  'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+  'video/mp4', 'video/webm', 'video/quicktime',
+  'audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/webm',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/plain',
+  'application/zip',
+  'application/x-zip-compressed',
+  'application/x-rar-compressed'
+];
+
 const mediaFilter = (req, file, cb) => {
-  const imageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-  const videoTypes = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-msvideo'];
-  const audioTypes = ['audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/webm', 'audio/mp4'];
-  const allAllowed = [...imageTypes, ...videoTypes, ...audioTypes];
-  if (allAllowed.includes(file.mimetype)) return cb(null, true);
-  cb(new Error('Only image, video, and audio files are allowed'), false);
+  if (ALLOWED_MEDIA_TYPES.includes(file.mimetype)) return cb(null, true);
+  cb(new Error('File type not allowed'), false);
 };
 
 export const uploadAvatar = multer({

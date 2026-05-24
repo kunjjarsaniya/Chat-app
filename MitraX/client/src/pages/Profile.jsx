@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
 import { useUserStore } from '../store/useUserStore';
@@ -30,6 +30,7 @@ const Profile = () => {
 
   useEffect(() => {
     if (authUser) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setName(authUser.name || '');
       setBio(authUser.bio || '');
       setUsername(authUser.username || '');
@@ -79,6 +80,7 @@ const Profile = () => {
       setAvatarPreview(null);
       setUsernameDirty(false);
     } catch {
+      // Store handles profile update failures with toast feedback.
     }
   };
 
@@ -95,14 +97,14 @@ const Profile = () => {
 
   const canChangeUsername = () => {
     if (!authUser?.lastUsernameChange) return true;
-    const daysSince = (Date.now() - new Date(authUser.lastUsernameChange).getTime()) / (1000 * 60 * 60 * 24);
+    const daysSince = (new Date().getTime() - new Date(authUser.lastUsernameChange).getTime()) / (1000 * 60 * 60 * 24);
     return daysSince >= 30;
   };
 
   const daysUntilUsernameChange = () => {
     if (!authUser?.lastUsernameChange) return 0;
     const nextChange = new Date(authUser.lastUsernameChange).getTime() + 30 * 24 * 60 * 60 * 1000;
-    return Math.ceil((nextChange - Date.now()) / (1000 * 60 * 60 * 24));
+    return Math.ceil((nextChange - new Date().getTime()) / (1000 * 60 * 60 * 24));
   };
 
   const formatMemberSince = (date) => {
@@ -111,7 +113,7 @@ const Profile = () => {
 
   const formatLastSeen = (date) => {
     if (!date) return 'Unknown';
-    const now = Date.now();
+    const now = new Date().getTime();
     const diff = now - new Date(date).getTime();
     const mins = Math.floor(diff / 60000);
     if (mins < 1) return 'Just now';
@@ -125,10 +127,10 @@ const Profile = () => {
   if (!authUser) return null;
 
   return (
-    <div className="h-full flex flex-col bg-background-primary overflow-hidden">
-      <header className="h-16 border-b border-gray-800 bg-background-secondary/50 backdrop-blur-md flex items-center justify-between px-4 sm:px-6 z-10 shrink-0">
+    <div className="app-page">
+      <header className="app-header justify-between">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate('/')} className="p-2 text-text-secondary hover:text-text-primary hover:bg-gray-800 rounded-full transition-colors">
+          <button onClick={() => navigate('/')} className="icon-btn h-10 w-10">
             <ArrowLeft size={20} />
           </button>
           <h1 className="text-xl font-semibold tracking-tight">Profile</h1>
@@ -141,24 +143,61 @@ const Profile = () => {
       </header>
 
       <main className="flex-1 overflow-y-auto">
-        <div className="max-w-lg mx-auto p-4 sm:p-8">
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+        <div className="content-wrap max-w-4xl space-y-6">
+          {!isEditing && (
+            <section className="glass-panel rounded-[30px] px-5 py-6 sm:px-6">
+              <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="relative h-20 w-20 overflow-hidden rounded-2xl border border-border bg-surface-muted shadow-sm">
+                    {authUser.avatarUrl ? (
+                      <img src={authUser.avatarUrl} alt={authUser.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center">
+                        <User size={28} className="text-text-secondary" />
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-[0.16em] text-text-tertiary">Your account</p>
+                    <h2 className="mt-1 text-2xl font-semibold text-text-primary">{authUser.name}</h2>
+                    <p className="text-sm text-text-secondary">@{authUser.username}</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <button onClick={() => setShowFollowers(true)} className="soft-card min-w-[96px] px-4 py-3 text-left">
+                    <p className="text-xs text-text-tertiary">Followers</p>
+                    <p className="mt-1 text-lg font-semibold text-text-primary">{authUser.followersCount || 0}</p>
+                  </button>
+                  <button onClick={() => setShowFollowers(true)} className="soft-card min-w-[96px] px-4 py-3 text-left">
+                    <p className="text-xs text-text-tertiary">Following</p>
+                    <p className="mt-1 text-lg font-semibold text-text-primary">{authUser.followingCount || 0}</p>
+                  </button>
+                  <div className="soft-card min-w-[96px] px-4 py-3 text-left">
+                    <p className="text-xs text-text-tertiary">Status</p>
+                    <p className="mt-1 text-sm font-semibold text-text-primary">{authUser.isOnline ? 'Online' : 'Away'}</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16 }} className="space-y-6">
             <div className="flex flex-col items-center">
               <div className="relative group">
-                <div className={`w-28 h-28 rounded-full overflow-hidden border-4 ${isEditing ? 'border-brand-accent/50' : 'border-gray-700'}`}>
+                <div className={`w-28 h-28 rounded-xl overflow-hidden border-4 ${isEditing ? 'border-brand-accent/50' : 'border-border'}`}>
                   {avatarPreview ? (
                     <img src={avatarPreview} alt="Preview" className="w-full h-full object-cover" />
                   ) : authUser.avatarUrl ? (
                     <img src={authUser.avatarUrl} alt={authUser.name} className="w-full h-full object-cover" />
                   ) : (
-                    <div className="w-full h-full bg-gray-800 flex items-center justify-center">
+                    <div className="w-full h-full bg-surface-muted flex items-center justify-center">
                       <User size={40} className="text-text-secondary" />
                     </div>
                   )}
                 </div>
                 {isEditing && (
                   <>
-                    <button onClick={() => fileInputRef.current?.click()} className="absolute bottom-0 right-0 w-9 h-9 bg-brand-accent text-brand-dark rounded-full flex items-center justify-center shadow-lg hover:bg-green-400 transition-colors">
+                    <button onClick={() => fileInputRef.current?.click()} className="absolute bottom-0 right-0 w-9 h-9 bg-brand text-white rounded-xl flex items-center justify-center shadow-lg hover:bg-brand-light transition-colors">
                       <Camera size={16} />
                     </button>
                     <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleAvatarSelect} className="hidden" />
@@ -168,16 +207,16 @@ const Profile = () => {
 
               <div className="flex items-center gap-2 mt-4">
                 {authUser.isOnline ? (
-                  <span className="w-2.5 h-2.5 rounded-full bg-green-500" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-brand-accent" />
                 ) : null}
-                <span className={`text-xs font-medium ${authUser.isOnline ? 'text-green-500' : 'text-text-tertiary'}`}>
+                <span className={`text-xs font-medium ${authUser.isOnline ? 'text-brand' : 'text-text-tertiary'}`}>
                   {authUser.isOnline ? 'Online' : `Last seen ${formatLastSeen(authUser.lastSeen)}`}
                 </span>
               </div>
             </div>
 
             {isEditing ? (
-              <div className="space-y-5 bg-background-secondary/30 rounded-2xl p-6 border border-gray-800/50">
+              <div className="soft-card space-y-5 p-5 sm:p-6">
                 <div className="space-y-1">
                   <label className="text-sm font-medium text-text-primary pl-1">Name</label>
                   <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="input-field" placeholder="Your name" maxLength={50} />
@@ -201,7 +240,7 @@ const Profile = () => {
                     <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
                       {isCheckingUsername && <Loader2 size={16} className="animate-spin text-text-tertiary" />}
                       {!isCheckingUsername && usernameDirty && username.length >= 3 && username !== authUser.username && (
-                        usernameAvailable ? <Check size={16} className="text-green-500" /> : <X size={16} className="text-red-500" />
+                        usernameAvailable ? <Check size={16} className="text-brand-accent" /> : <X size={16} className="text-text-danger" />
                       )}
                     </div>
                   </div>
@@ -245,7 +284,7 @@ const Profile = () => {
                 </div>
               </div>
             ) : (
-              <div className="text-center space-y-4">
+              <div className="soft-card text-center space-y-5 p-6 sm:p-8">
                 <div>
                   <h2 className="text-2xl font-bold text-text-primary">{authUser.name}</h2>
                   <p className="text-text-secondary">@{authUser.username}</p>
@@ -260,7 +299,7 @@ const Profile = () => {
                     <p className="text-lg font-bold text-text-primary group-hover:text-brand-accent">{authUser.followersCount || 0}</p>
                     <p className="text-xs text-text-tertiary group-hover:text-text-secondary">Followers</p>
                   </button>
-                  <div className="w-px h-10 bg-gray-800" />
+                  <div className="w-px h-10 bg-border" />
                   <button onClick={() => setShowFollowers(true)} className="text-center hover:opacity-80 transition-opacity group">
                     <p className="text-lg font-bold text-text-primary group-hover:text-brand-accent">{authUser.followingCount || 0}</p>
                     <p className="text-xs text-text-tertiary group-hover:text-text-secondary">Following</p>

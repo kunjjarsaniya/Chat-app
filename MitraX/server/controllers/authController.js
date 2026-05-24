@@ -39,7 +39,7 @@ export const generateToken = (res, userId) => {
   res.cookie('jwt', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV !== 'development',
-    sameSite: 'lax',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
     maxAge: 30 * 24 * 60 * 60 * 1000
   });
 };
@@ -100,9 +100,12 @@ export const sendSignupOTP = async (req, res) => {
     // Generate 6-digit OTP
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
+    // Hash OTP before saving
+    const otpHash = await bcrypt.hash(otp, 10);
+
     // Save to OTP model (replaces existing if any)
     await OTP.findOneAndDelete({ email });
-    await OTP.create({ email, otp });
+    await OTP.create({ email, otp: otpHash });
 
     // Send email
     const mailOptions = {
@@ -149,9 +152,10 @@ export const registerUser = async (req, res) => {
       return res.status(400).json({ message: 'User already exists' });
     }
 
-    // Verify OTP
+    // Verify OTP using bcrypt compare
     const otpRecord = await OTP.findOne({ email });
-    if (!otpRecord || otpRecord.otp !== otp || otpRecord.expiresAt < new Date()) {
+    const isOtpValid = otpRecord && await bcrypt.compare(otp, otpRecord.otp) && otpRecord.expiresAt >= new Date();
+    if (!isOtpValid) {
       return res.status(400).json({ message: 'Invalid or expired OTP' });
     }
 
@@ -213,38 +217,55 @@ export const loginUser = async (req, res) => {
 export const googleAuth = async (req, res) => {
   const { access_token } = req.body;
   
+  if (!access_token) {
+    return res.status(400).json({ message: 'Access token is required' });
+  }
+
   try {
     // Fetch user profile from Google using the access token
-    const googleResponse = await fetch(`https://www.googleapis.com/oauth2/v3/userinfo?access_token=${access_token}`);
-    const googleData = await googleResponse.json();
-    
+    const googleResponse = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${access_token}` }
+    });
+
     if (!googleResponse.ok) {
-      throw new Error(googleData.error_description || 'Failed to fetch user info from Google');
+      const errData = await googleResponse.json().catch(() => ({}));
+      console.error('[Google Auth] userinfo fetch failed:', googleResponse.status, errData);
+      return res.status(401).json({ message: 'Invalid Google token' });
     }
-    
-    const { name, email, picture, sub } = googleData;
-    
+
+    const googleData = await googleResponse.json();
+    const { name, email, picture } = googleData;
+
+    if (!email) {
+      return res.status(400).json({ message: 'Could not retrieve email from Google' });
+    }
+
     let user = await User.findOne({ email });
-    
+
     if (!user) {
       // Create new user if not exists
       const salt = await bcrypt.genSalt(10);
-      const generatedPassword = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-8) + 'A1!'; // Add required chars to pass validation
+      const generatedPassword = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-8) + 'A1!';
       const passwordHash = await bcrypt.hash(generatedPassword, salt);
-      
-      const username = email.split('@')[0] + Math.floor(Math.random() * 10000);
-      
+
+      // Ensure unique username
+      let username = email.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '') + Math.floor(Math.random() * 10000);
+      const usernameExists = await User.findOne({ username });
+      if (usernameExists) {
+        username = username + Math.floor(Math.random() * 100);
+      }
+
       user = await User.create({
-        name,
+        name: name || email.split('@')[0],
         email,
         username,
         passwordHash,
-        avatarUrl: picture
+        avatarUrl: picture || ''
       });
     }
-    
+
     generateToken(res, user._id);
-    
+
     res.status(200).json({
       _id: user._id,
       name: user.name,
@@ -253,7 +274,8 @@ export const googleAuth = async (req, res) => {
       avatarUrl: user.avatarUrl
     });
   } catch (error) {
-    res.status(401).json({ message: 'Google authentication failed' });
+    console.error('[Google Auth] Error:', error.message);
+    res.status(500).json({ message: 'Google authentication failed: ' + error.message });
   }
 };
 
@@ -293,7 +315,9 @@ export const forgotPassword = async (req, res) => {
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     const expires = Date.now() + 60 * 1000; // 1 minute
 
-    user.resetPasswordOTP = otp;
+    // Hash OTP before saving to DB
+    const otpHash = await bcrypt.hash(otp, 10);
+    user.resetPasswordOTP = otpHash;
     user.resetPasswordExpires = expires;
     await user.save();
 
@@ -336,7 +360,7 @@ export const resetPassword = async (req, res) => {
       return res.status(404).json({ message: 'No user found with this email' });
     }
 
-    if (user.resetPasswordOTP !== otp || user.resetPasswordExpires < Date.now()) {
+    if (!user.resetPasswordOTP || !(await bcrypt.compare(otp, user.resetPasswordOTP)) || user.resetPasswordExpires < Date.now()) {
       return res.status(400).json({ message: 'Invalid or expired OTP' });
     }
 

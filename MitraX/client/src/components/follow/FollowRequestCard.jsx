@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFollowStore } from '../../store/useFollowStore';
 import { User, Check, X, Loader2, Clock } from 'lucide-react';
@@ -36,7 +36,7 @@ const FollowRequestCard = ({ request }) => {
   if (dismissed) return null;
 
   const timeAgo = () => {
-    const diff = Date.now() - new Date(request.createdAt).getTime();
+    const diff = new Date().getTime() - new Date(request.createdAt).getTime();
     const mins = Math.floor(diff / 60000);
     if (mins < 1) return 'Just now';
     if (mins < 60) return `${mins}m ago`;
@@ -50,9 +50,10 @@ const FollowRequestCard = ({ request }) => {
       initial={{ opacity: 0, x: -10 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 10 }}
-      className="flex items-center gap-3 p-4 rounded-xl bg-background-secondary/20 border border-gray-800/50"
+      transition={{ duration: 0.14 }}
+      className="soft-card flex items-center gap-3 p-4"
     >
-      <button onClick={() => navigate(`/user/${user.username}`)} className="w-10 h-10 rounded-full overflow-hidden border border-gray-700 shrink-0 bg-gray-800">
+      <button onClick={() => navigate(`/user/${user.username}`)} className="w-10 h-10 rounded-xl overflow-hidden border border-border shrink-0 bg-surface-muted">
         {user.avatarUrl ? (
           <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
         ) : (
@@ -74,12 +75,12 @@ const FollowRequestCard = ({ request }) => {
 
       <div className="flex items-center gap-2 shrink-0">
         <button onClick={handleAccept} disabled={loadingAccept}
-          className="bg-green-600 hover:bg-green-700 text-white p-2 rounded-lg transition-colors disabled:opacity-50"
+          className="bg-brand hover:bg-brand-light text-white p-2 rounded-lg transition-colors disabled:opacity-50"
         >
           {loadingAccept ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
         </button>
         <button onClick={handleDecline} disabled={loadingDecline}
-          className="bg-gray-800 hover:bg-gray-700 text-text-secondary p-2 rounded-lg transition-colors disabled:opacity-50"
+          className="bg-surface-muted hover:bg-surface text-text-secondary p-2 rounded-lg transition-colors disabled:opacity-50"
         >
           {loadingDecline ? <Loader2 size={16} className="animate-spin" /> : <X size={16} />}
         </button>

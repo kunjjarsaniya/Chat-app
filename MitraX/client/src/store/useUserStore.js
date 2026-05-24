@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { axiosInstance } from '../lib/axios';
 import toast from 'react-hot-toast';
 
-export const useUserStore = create((set, get) => ({
+export const useUserStore = create((set) => ({
   updatingProfile: false,
   isCheckingUsername: false,
   usernameAvailable: null,
@@ -36,6 +36,7 @@ export const useUserStore = create((set, get) => ({
       const res = await axiosInstance.get(`/users/check-username/${username}`);
       set({ usernameAvailable: res.data.available });
     } catch {
+      // Username availability is advisory; reset on failure.
       set({ usernameAvailable: null });
     } finally {
       set({ isCheckingUsername: false });
@@ -52,6 +53,7 @@ export const useUserStore = create((set, get) => ({
       const res = await axiosInstance.get(`/users/search?q=${encodeURIComponent(query)}`);
       set({ searchedUsers: res.data });
     } catch {
+      // Search is optional; clear stale results on failure.
       set({ searchedUsers: [] });
     } finally {
       set({ isSearchingUsers: false });

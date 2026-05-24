@@ -1,7 +1,7 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { X } from 'lucide-react';
 
-const ImageLightbox = ({ src, alt, onClose }) => {
+const ImageLightbox = ({ src, alt, onClose, type = 'image' }) => {
   useEffect(() => {
     const handleKey = (e) => {
       if (e.key === 'Escape') onClose();
@@ -25,14 +25,25 @@ const ImageLightbox = ({ src, alt, onClose }) => {
       >
         <X size={24} />
       </button>
-      <img
-        src={src}
-        alt={alt}
-        className="max-w-[95vw] max-h-[95vh] object-contain"
-        onClick={(e) => e.stopPropagation()}
-      />
+      {type === 'video' ? (
+        <video
+          src={src}
+          controls
+          autoPlay
+          className="max-w-[95vw] max-h-[95vh] object-contain outline-none"
+          onClick={(e) => e.stopPropagation()}
+        />
+      ) : (
+        <img
+          src={src}
+          alt={alt}
+          className="max-w-[95vw] max-h-[95vh] object-contain"
+          onClick={(e) => e.stopPropagation()}
+        />
+      )}
     </div>
   );
 };
 
 export default ImageLightbox;
+

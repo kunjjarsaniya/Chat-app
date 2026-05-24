@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useAuthStore } from '../store/useAuthStore';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, Key, Loader2, ArrowLeft, RefreshCw } from 'lucide-react';
@@ -72,9 +72,9 @@ const ForgotPassword = () => {
         {step === 1 && (
           <motion.form 
             key="step1"
-            initial={{ opacity: 0, x: -20 }}
+            initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 20 }}
+            exit={{ opacity: 0, x: 12 }}
             onSubmit={handleSendOTP} 
             className="space-y-4"
             noValidate
@@ -98,6 +98,7 @@ const ForgotPassword = () => {
             <motion.button 
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.99 }}
+              transition={{ duration: 0.14 }}
               type="submit" 
               className="btn-primary flex items-center justify-center gap-2 mt-6"
               disabled={isSendingOTP}
@@ -110,9 +111,9 @@ const ForgotPassword = () => {
         {step === 2 && (
           <motion.form 
             key="step2"
-            initial={{ opacity: 0, x: -20 }}
+            initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 20 }}
+            exit={{ opacity: 0, x: 12 }}
             onSubmit={handleResetPassword} 
             className="space-y-4"
             noValidate
@@ -153,6 +154,7 @@ const ForgotPassword = () => {
             <motion.button 
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.99 }}
+              transition={{ duration: 0.14 }}
               type="submit" 
               className="btn-primary flex items-center justify-center gap-2"
               disabled={isResettingPassword}

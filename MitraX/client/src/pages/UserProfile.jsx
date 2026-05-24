@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { axiosInstance } from '../lib/axios';
 import { useFollowStore } from '../store/useFollowStore';
 import { useChatStore } from '../store/useChatStore';
-import { ArrowLeft, User, Calendar, Loader2, Users, MessageCircle, Clock, X, UserPlus, UserCheck } from 'lucide-react';
+import { ArrowLeft, User, Calendar, Loader2, MessageCircle, Clock, X, UserPlus, UserCheck } from 'lucide-react';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 
@@ -39,7 +39,7 @@ const UserProfile = () => {
 
   const formatLastSeen = (date) => {
     if (!date) return 'Unknown';
-    const now = Date.now();
+    const now = new Date().getTime();
     const diff = now - new Date(date).getTime();
     const mins = Math.floor(diff / 60000);
     if (mins < 1) return 'Just now';
@@ -69,6 +69,7 @@ const UserProfile = () => {
       const conversation = await getOrCreateConversation(user._id);
       navigate(`/chat/${conversation._id}`);
     } catch {
+      // Store handles conversation errors with toast feedback.
     } finally {
       setMessageLoading(false);
     }
@@ -103,7 +104,7 @@ const UserProfile = () => {
     switch (status) {
       case 'none':
         return (
-          <button onClick={handleFollowAction} disabled={actionLoading} className={`${baseClass} bg-brand hover:bg-brand-dark text-white`}>
+          <button onClick={handleFollowAction} disabled={actionLoading} className={`${baseClass} bg-brand hover:bg-brand-light text-white`}>
             {actionLoading ? <Loader2 size={16} className="animate-spin" /> : <UserPlus size={16} />}
             Follow
           </button>
@@ -117,14 +118,14 @@ const UserProfile = () => {
         );
       case 'pending-received':
         return (
-          <button disabled className={`${baseClass} bg-gray-800 text-text-tertiary cursor-not-allowed`}>
+          <button disabled className={`${baseClass} bg-surface-muted text-text-tertiary cursor-not-allowed`}>
             <Clock size={16} />
             Pending
           </button>
         );
       case 'following':
         return (
-          <button onClick={handleFollowAction} disabled={actionLoading} className={`${baseClass} group border border-gray-700 text-text-secondary hover:border-red-500/50 hover:text-red-500 hover:bg-red-950/20`}>
+          <button onClick={handleFollowAction} disabled={actionLoading} className={`${baseClass} group border border-border text-text-secondary hover:border-text-danger/50 hover:text-text-danger hover:bg-red-50`}>
             {actionLoading ? <Loader2 size={16} className="animate-spin" /> : null}
             <span className="group-hover:hidden"><UserCheck size={16} /> Following</span>
             <span className="hidden group-hover:inline"><X size={16} /> Unfollow</span>
@@ -132,7 +133,7 @@ const UserProfile = () => {
         );
       case 'mutual':
         return (
-          <button onClick={handleFollowAction} disabled={actionLoading} className={`${baseClass} group border border-brand-accent/30 text-brand-accent hover:border-red-500/50 hover:text-red-500 hover:bg-red-950/20`}>
+          <button onClick={handleFollowAction} disabled={actionLoading} className={`${baseClass} group border border-brand-accent/40 text-brand hover:border-text-danger/50 hover:text-text-danger hover:bg-red-50`}>
             {actionLoading ? <Loader2 size={16} className="animate-spin" /> : null}
             <span className="group-hover:hidden"><UserCheck size={16} /> Mutual</span>
             <span className="hidden group-hover:inline"><X size={16} /> Unfollow</span>
@@ -140,7 +141,7 @@ const UserProfile = () => {
         );
       case 'follows-you':
         return (
-          <button onClick={handleFollowAction} disabled={actionLoading} className={`${baseClass} group border border-gray-700 text-text-secondary hover:border-red-500/50 hover:text-red-500 hover:bg-red-950/20`}>
+          <button onClick={handleFollowAction} disabled={actionLoading} className={`${baseClass} group border border-border text-text-secondary hover:border-text-danger/50 hover:text-text-danger hover:bg-red-50`}>
             {actionLoading ? <Loader2 size={16} className="animate-spin" /> : null}
             <span className="group-hover:hidden"><UserCheck size={16} /> Follows You</span>
             <span className="hidden group-hover:inline"><X size={16} /> Unfollow</span>
@@ -153,14 +154,14 @@ const UserProfile = () => {
 
   if (loading) {
     return (
-      <div className="h-full flex flex-col bg-background-primary">
-        <header className="h-16 border-b border-gray-800 bg-background-secondary/50 backdrop-blur-md flex items-center px-4 sm:px-6 z-10 shrink-0">
-          <button onClick={() => navigate(-1)} className="p-2 text-text-secondary hover:text-text-primary hover:bg-gray-800 rounded-full transition-colors">
+      <div className="app-page">
+        <header className="app-header">
+          <button onClick={() => navigate(-1)} className="icon-btn h-10 w-10">
             <ArrowLeft size={20} />
           </button>
         </header>
         <main className="flex-1 flex items-center justify-center">
-          <Loader2 className="w-8 h-8 animate-spin text-brand" />
+          <Loader2 className="w-8 h-8 animate-spin text-brand-accent" />
         </main>
       </div>
     );
@@ -168,15 +169,15 @@ const UserProfile = () => {
 
   if (notFound) {
     return (
-      <div className="h-full flex flex-col bg-background-primary">
-        <header className="h-16 border-b border-gray-800 bg-background-secondary/50 backdrop-blur-md flex items-center px-4 sm:px-6 z-10 shrink-0">
-          <button onClick={() => navigate(-1)} className="p-2 text-text-secondary hover:text-text-primary hover:bg-gray-800 rounded-full transition-colors">
+      <div className="app-page">
+        <header className="app-header">
+          <button onClick={() => navigate(-1)} className="icon-btn h-10 w-10">
             <ArrowLeft size={20} />
           </button>
         </header>
         <main className="flex-1 flex items-center justify-center p-4">
           <div className="text-center max-w-sm">
-            <div className="w-16 h-16 bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4">
+            <div className="w-16 h-16 bg-surface-muted rounded-xl flex items-center justify-center mx-auto mb-4">
               <User size={28} className="text-text-secondary" />
             </div>
             <h2 className="text-xl font-semibold mb-2">User not found</h2>
@@ -191,9 +192,9 @@ const UserProfile = () => {
   }
 
   return (
-    <div className="h-full flex flex-col bg-background-primary overflow-hidden">
-      <header className="h-16 border-b border-gray-800 bg-background-secondary/50 backdrop-blur-md flex items-center justify-between px-4 sm:px-6 z-10 shrink-0">
-        <button onClick={() => navigate(-1)} className="p-2 text-text-secondary hover:text-text-primary hover:bg-gray-800 rounded-full transition-colors">
+    <div className="app-page">
+      <header className="app-header justify-between">
+        <button onClick={() => navigate(-1)} className="icon-btn h-10 w-10">
           <ArrowLeft size={20} />
         </button>
         <h1 className="text-xl font-semibold tracking-tight">@{user.username}</h1>
@@ -201,14 +202,14 @@ const UserProfile = () => {
       </header>
 
       <main className="flex-1 overflow-y-auto">
-        <div className="max-w-lg mx-auto p-4 sm:p-8">
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+        <div className="content-wrap max-w-lg">
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16 }} className="space-y-6">
             <div className="flex flex-col items-center">
-              <div className="w-28 h-28 rounded-full overflow-hidden border-4 border-gray-700">
+              <div className="w-28 h-28 rounded-xl overflow-hidden border-4 border-border">
                 {user.avatarUrl ? (
                   <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
                 ) : (
-                  <div className="w-full h-full bg-gray-800 flex items-center justify-center">
+                  <div className="w-full h-full bg-surface-muted flex items-center justify-center">
                     <User size={40} className="text-text-secondary" />
                   </div>
                 )}
@@ -218,8 +219,8 @@ const UserProfile = () => {
                 <div className="flex items-center gap-2 mt-4">
                   {user.isOnline ? (
                     <>
-                      <span className="w-2.5 h-2.5 rounded-full bg-green-500" />
-                      <span className="text-xs font-medium text-green-500">Online</span>
+                      <span className="w-2.5 h-2.5 rounded-full bg-brand-accent" />
+                      <span className="text-xs font-medium text-brand">Online</span>
                     </>
                   ) : (
                     <span className="text-xs text-text-tertiary">Last seen {formatLastSeen(user.lastSeen)}</span>
@@ -244,7 +245,7 @@ const UserProfile = () => {
                     <p className="text-lg font-bold text-text-primary">{user.followersCount || 0}</p>
                     <p className="text-xs text-text-tertiary">Followers</p>
                   </div>
-                  <div className="w-px h-10 bg-gray-800" />
+                  <div className="w-px h-10 bg-border" />
                   <div className="text-center">
                     <p className="text-lg font-bold text-text-primary">{user.followingCount || 0}</p>
                     <p className="text-xs text-text-tertiary">Following</p>

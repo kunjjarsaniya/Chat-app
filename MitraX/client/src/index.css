@@ -1,24 +1,118 @@
+@import url('https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 @import "tailwindcss";
 @config "../tailwind.config.js";
 
 @layer base {
+  html {
+    min-height: 100%;
+    background: #f7f5f0;
+  }
+
   body {
-    @apply bg-background-primary text-text-primary font-sans antialiased min-h-screen selection:bg-brand-accent selection:text-brand-dark;
+    @apply bg-background-primary text-text-primary font-sans antialiased min-h-screen overflow-x-hidden selection:bg-brand-accent selection:text-white;
+    background-image:
+      linear-gradient(135deg, rgba(16, 185, 129, 0.08), transparent 34%),
+      linear-gradient(180deg, #fffdf8 0%, #f7f5f0 48%, #ece7dd 100%);
+  }
+
+  #root {
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    @apply font-display;
+    letter-spacing: 0;
   }
 }
 
 @layer components {
   .input-field {
-    @apply w-full px-4 py-3 bg-white border border-gray-200 rounded-lg text-text-primary placeholder:text-text-tertiary focus:outline-none focus:ring-2 focus:ring-brand-accent focus:border-transparent transition-all shadow-sm;
+    @apply w-full px-4 py-3 bg-surface/90 border border-border rounded-xl text-text-primary placeholder:text-text-tertiary outline-none shadow-sm transition-all duration-150 focus:border-brand-accent focus:ring-4 focus:ring-brand-accent/15 disabled:cursor-not-allowed disabled:opacity-60;
   }
   
   .btn-primary {
-    @apply w-full py-3 px-4 bg-brand hover:bg-brand-dark text-white font-medium rounded-lg shadow-md transition-all active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed;
+    @apply w-full py-3 px-4 bg-brand hover:bg-brand-light text-white font-semibold rounded-xl shadow-card shadow-brand/10 transition-all duration-150 active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed;
   }
   
   .btn-secondary {
-    @apply w-full py-3 px-4 bg-white hover:bg-gray-50 border border-gray-200 text-text-primary font-medium rounded-lg transition-all active:scale-[0.98];
+    @apply w-full py-3 px-4 bg-surface/85 hover:bg-surface border border-border text-text-primary font-semibold rounded-xl transition-all duration-150 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed;
+  }
+
+  .app-shell {
+    @apply min-h-screen bg-background-primary text-text-primary;
+  }
+
+  .app-page {
+    @apply h-full min-h-0 flex flex-col bg-transparent overflow-hidden;
+  }
+
+  .app-header {
+    @apply h-16 shrink-0 border-b border-border/80 bg-surface-glass backdrop-blur-xl flex items-center px-4 sm:px-6 z-10;
+  }
+
+  .auth-shell {
+    @apply mx-auto min-h-screen w-full overflow-x-hidden bg-background-primary px-4 py-6 sm:px-6 lg:grid lg:grid-cols-[minmax(360px,0.9fr)_minmax(480px,1.1fr)] lg:p-6 xl:p-8;
+    max-width: 1536px;
+  }
+
+  .content-wrap {
+    @apply w-full max-w-lg md:max-w-2xl xl:max-w-4xl 2xl:max-w-5xl mx-auto p-4 sm:p-6 xl:p-8;
+  }
+
+  .glass-panel {
+    @apply bg-surface-glass backdrop-blur-xl border border-white/70 shadow-soft;
+  }
+
+  .soft-card {
+    @apply bg-surface/80 border border-border/80 rounded-xl shadow-card;
+  }
+
+  .list-row {
+    @apply rounded-xl transition-all duration-150 hover:bg-surface-muted/70 active:scale-[0.99];
+  }
+
+  .icon-btn {
+    @apply inline-flex items-center justify-center rounded-xl text-text-secondary transition-all duration-150 hover:bg-surface-muted hover:text-text-primary active:scale-95;
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  @keyframes message-flash {
+    0% { background-color: transparent; }
+    20% { background-color: rgba(16, 185, 129, 0.2); }
+    80% { background-color: rgba(16, 185, 129, 0.2); }
+    100% { background-color: transparent; }
+  }
+
+  .message-flash {
+    animation: message-flash 2s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 12px;
   }
 }

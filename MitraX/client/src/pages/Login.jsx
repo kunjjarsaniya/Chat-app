@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useAuthStore } from '../store/useAuthStore';
 import { Link } from 'react-router-dom';
-import { Mail, Lock, ArrowRight, Loader2 } from 'lucide-react';
+import { Mail, Lock, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useGoogleLogin } from '@react-oauth/google';
 import toast from 'react-hot-toast';
@@ -26,7 +26,7 @@ const Login = () => {
     onSuccess: (codeResponse) => {
       googleLogin(codeResponse.access_token);
     },
-    onError: (error) => toast.error('Google Login Failed')
+    onError: () => toast.error('Google Login Failed')
   });
 
   return (
@@ -34,7 +34,7 @@ const Login = () => {
       title="MitraX Connect" 
       subtitle="Unleash your social potential with MitraX's secure and animated chat platform."
     >
-      <div className="text-center mb-10 lg:text-left">
+      <div className="text-center mb-8 sm:mb-10 lg:text-left">
         <h2 className="text-3xl font-bold text-text-primary mb-2">Sign in</h2>
         <p className="text-text-secondary">Welcome back! Please enter your details.</p>
       </div>
@@ -78,6 +78,7 @@ const Login = () => {
         <motion.button 
           whileHover={{ scale: 1.01 }}
           whileTap={{ scale: 0.99 }}
+          transition={{ duration: 0.14 }}
           type="submit" 
           className="btn-primary flex items-center justify-center gap-2 mt-8"
           disabled={isLoggingIn}
@@ -92,20 +93,21 @@ const Login = () => {
 
       <div className="mt-8 relative">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-gray-200"></div>
+          <div className="w-full border-t border-border"></div>
         </div>
         <div className="relative flex justify-center text-sm">
-          <span className="px-4 bg-white text-text-tertiary">or</span>
+          <span className="px-4 bg-surface text-text-tertiary">or</span>
         </div>
       </div>
 
       <div className="mt-8 flex justify-center">
         <motion.button
-          whileHover={{ scale: 1.02, backgroundColor: '#f9fafb' }}
+          whileHover={{ scale: 1.01 }}
           whileTap={{ scale: 0.98 }}
+          transition={{ duration: 0.14 }}
           onClick={() => gLogin()}
           type="button"
-          className="w-full flex items-center justify-center gap-3 bg-white border border-gray-200 text-gray-700 font-medium py-2.5 rounded-xl shadow-sm transition-all"
+          className="w-full flex items-center justify-center gap-3 bg-surface/90 border border-border text-text-primary font-semibold py-2.5 rounded-xl shadow-sm transition-all duration-150 hover:bg-surface"
         >
           <img src="https://www.svgrepo.com/show/475656/google-color.svg" alt="Google" className="w-5 h-5" />
           Sign in with Google

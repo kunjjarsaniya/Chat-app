@@ -3,11 +3,15 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
 import { useChatStore } from '../store/useChatStore';
 import { getSocket } from '../lib/socket';
-import { ArrowLeft, User, Loader2, ChevronDown } from 'lucide-react';
+import { ArrowLeft, User, Loader2, Trash2, Forward, X, ChevronDown, Search, MoreVertical, Volume2, VolumeX, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import MessageBubble from '../components/chat/MessageBubble';
+import ChatInfoPanel from '../components/chat/ChatInfoPanel';
+import MessageSearchPanel from '../components/chat/MessageSearchPanel';
 import ChatInput from '../components/chat/ChatInput';
 import TypingIndicator from '../components/chat/TypingIndicator';
+import ForwardDialog from '../components/chat/ForwardDialog';
+import ConversationsSidebar from '../components/chat/ConversationsSidebar';
 import toast from 'react-hot-toast';
 
 const ChatThread = () => {
@@ -15,27 +19,62 @@ const ChatThread = () => {
   const navigate = useNavigate();
   const { authUser } = useAuthStore();
   const {
-    messages, isMessagesLoading, hasMoreMessages, nextCursor,
-    isSendingMessage, typingUsers, selectedConversation,
+    conversations, messages, isMessagesLoading, hasMoreMessages, nextCursor,
+    isSendingMessage, typingUsers, selectedConversation, editingMessage,
     getMessages, sendMessage, sendMediaMessage, reactToMessage,
-    deleteMessage, deleteMessageForEveryone, forwardMessage, markAsRead,
+    deleteMessage, deleteMessageForEveryone, markAsRead,
     subscribeToMessages, unsubscribeFromMessages,
     subscribeToTyping, unsubscribeFromTyping,
     emitTypingStart, emitTypingStop,
-    resetChat, getConversations
+    resetChat, getConversations,
+    setEditingMessage, cancelEditing, canEditMessage, editMessage
   } = useChatStore();
 
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const typingTimerRef = useRef(null);
   const prevMessagesLengthRef = useRef(0);
-  const [showScrollBtn, setShowScrollBtn] = useState(false);
+  const isFirstLoadRef = useRef(true);
   const [replyToMessage, setReplyToMessage] = useState(null);
+  const [forwardingMessages, setForwardingMessages] = useState([]); // Array for multi-select
+  const [selectedMessages, setSelectedMessages] = useState([]);
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [unreadCountSinceScrollUp, setUnreadCountSinceScrollUp] = useState(0);
+  const [showInfoPanel, setShowInfoPanel] = useState(false);
+  const [showSearchPanel, setShowSearchPanel] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  const [showHeaderMenu, setShowHeaderMenu] = useState(false);
+  const headerMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!showHeaderMenu) return;
+    const clickOutside = (e) => {
+      if (headerMenuRef.current && !headerMenuRef.current.contains(e.target)) {
+        showHeaderMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', clickOutside);
+    return () => document.removeEventListener('mousedown', clickOutside);
+  }, [showHeaderMenu]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 300);
+    return () => clearTimeout(handler);
+  }, [searchQuery]);
 
   useEffect(() => {
     resetChat();
     getConversations();
     getMessages(conversationId);
+    isFirstLoadRef.current = true;
+    setUnreadCountSinceScrollUp(0);
+    setShowInfoPanel(false);
+    setShowSearchPanel(false);
+    setSearchQuery('');
 
     const socket = getSocket();
     if (socket) {
@@ -51,33 +90,48 @@ const ChatThread = () => {
       unsubscribeFromTyping(conversationId);
       resetChat();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
 
   useEffect(() => {
-    if (messages.length > prevMessagesLengthRef.current) {
-      const container = messagesContainerRef.current;
-      const isNearBottom = container
-        ? container.scrollHeight - container.scrollTop - container.clientHeight < 150
-        : true;
-      if (isNearBottom) {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messages.length > 0) {
+      if (isFirstLoadRef.current) {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+        isFirstLoadRef.current = false;
+      } else if (messages.length > prevMessagesLengthRef.current) {
+        const container = messagesContainerRef.current;
+        const isNearBottom = container
+          ? container.scrollHeight - container.scrollTop - container.clientHeight < 180
+          : true;
+        if (isNearBottom) {
+          messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+          setUnreadCountSinceScrollUp(0);
+        } else {
+          const lastMsg = messages[messages.length - 1];
+          const isOwn = lastMsg.senderId?._id === authUser?._id || lastMsg.senderId === authUser?._id;
+          if (!isOwn) {
+            setUnreadCountSinceScrollUp(prev => prev + 1);
+          }
+        }
       }
     }
     prevMessagesLengthRef.current = messages.length;
-  }, [messages.length]);
+  }, [messages.length, authUser?._id]);
 
-  useEffect(() => {
-    markAsRead(conversationId);
-  }, [messages.length]);
-
-  const otherUser = selectedConversation?.otherUser;
+  const currentConversation = selectedConversation || conversations.find(
+    (conversation) => conversation._id === conversationId
+  );
+  const otherUser = currentConversation?.otherUser;
 
   const handleScroll = useCallback(() => {
     const container = messagesContainerRef.current;
     if (!container) return;
 
-    const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 150;
-    setShowScrollBtn(!isNearBottom);
+    const isScrolledUp = container.scrollHeight - container.scrollTop - container.clientHeight > 300;
+    setShowScrollBottom(isScrolledUp);
+    if (!isScrolledUp) {
+      setUnreadCountSinceScrollUp(0);
+    }
 
     if (container.scrollTop < 50 && hasMoreMessages && !isMessagesLoading && nextCursor) {
       const prevHeight = container.scrollHeight;
@@ -91,21 +145,20 @@ const ChatThread = () => {
     }
   }, [hasMoreMessages, isMessagesLoading, nextCursor, conversationId]);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    setShowScrollBtn(false);
-  };
-
   const handleSend = async (content, replyToId = null) => {
     await sendMessage(conversationId, content, replyToId);
     setReplyToMessage(null);
-    setTimeout(() => scrollToBottom(), 100);
+    isFirstLoadRef.current = false;
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    setUnreadCountSinceScrollUp(0);
   };
 
   const handleSendMedia = async (file, caption, replyToId = null) => {
     await sendMediaMessage(conversationId, file, caption, replyToId);
     setReplyToMessage(null);
-    setTimeout(() => scrollToBottom(), 100);
+    isFirstLoadRef.current = false;
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    setUnreadCountSinceScrollUp(0);
   };
 
   const handleReply = (message) => {
@@ -124,13 +177,89 @@ const ChatThread = () => {
     await deleteMessageForEveryone(messageId);
   };
 
-  const handleForward = async (message) => {
-    try {
-      await forwardMessage(message._id, conversationId);
-      toast.success('Message forwarded');
-    } catch {
+  const handleForward = (message) => {
+    setForwardingMessages([message]);
+  };
+
+  const handleBulkForward = () => {
+    const msgs = messages.filter(m => selectedMessages.includes(m._id));
+    setForwardingMessages(msgs);
+  };
+
+  const handleBulkDelete = async () => {
+    if (window.confirm(`Delete ${selectedMessages.length} messages for you?`)) {
+      for (const id of selectedMessages) {
+        await deleteMessage(id);
+      }
+      setIsSelectionMode(false);
+      setSelectedMessages([]);
     }
   };
+
+  const toggleMessageSelection = (messageId) => {
+    setSelectedMessages(prev => 
+      prev.includes(messageId) 
+        ? prev.filter(id => id !== messageId) 
+        : [...prev, messageId]
+    );
+  };
+
+  const handleSelectAll = () => {
+    if (selectedMessages.length === messages.length) {
+      setSelectedMessages([]);
+    } else {
+      setSelectedMessages(messages.map(m => m._id));
+    }
+  };
+
+  const enterSelectionMode = (messageId) => {
+    setIsSelectionMode(true);
+    setSelectedMessages([messageId]);
+  };
+
+  const exitSelectionMode = () => {
+    setIsSelectionMode(false);
+    setSelectedMessages([]);
+  };
+
+  const handleEdit = (message) => {
+    if (canEditMessage(message)) {
+      setEditingMessage(message);
+    } else {
+      toast.error('This message can no longer be edited');
+    }
+  };
+
+  const handleEditSave = async (content) => {
+    if (!editingMessage) return;
+    try {
+      await editMessage(editingMessage._id, content);
+    } catch {
+      // Store handles error toast
+    }
+  };
+
+  const scrollToMessage = useCallback((messageId) => {
+    const el = document.getElementById(`msg-${messageId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Remove any existing highlight first
+      el.classList.remove('message-flash');
+      // Trigger reflow to restart animation
+      void el.offsetWidth;
+      el.classList.add('message-flash');
+      setTimeout(() => el.classList.remove('message-flash'), 2000);
+    }
+  }, []);
+
+  const handleMediaLoad = useCallback(() => {
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 500;
+    if (isNearBottom || isFirstLoadRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+    }
+  }, []);
 
   const handleTypingStart = () => {
     emitTypingStart(conversationId);
@@ -147,12 +276,18 @@ const ChatThread = () => {
 
   const formatDateGroup = (date) => {
     const d = new Date(date);
-    const now = new Date();
-    const diff = now - d;
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const dMid = new Date(d);
+    dMid.setHours(0, 0, 0, 0);
 
-    if (days === 0) return 'Today';
-    if (days === 1) return 'Yesterday';
+    const now = new Date();
+    const nowMid = new Date(now);
+    nowMid.setHours(0, 0, 0, 0);
+
+    const diffTime = nowMid.getTime() - dMid.getTime();
+    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+    if (diffDays === 0) return 'Today';
+    if (diffDays === 1) return 'Yesterday';
     return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   };
 
@@ -175,91 +310,242 @@ const ChatThread = () => {
 
   const typingUsernames = Object.values(typingUsers);
   const isTyping = typingUsernames.length > 0;
+  const headerSubtitle = isTyping
+    ? 'typing...'
+    : otherUser?.isOnline
+      ? 'online'
+      : otherUser?.username
+        ? `@${otherUser.username}`
+        : 'Private chat';
 
   return (
-    <div className="h-full flex flex-col bg-[#0b141a]">
-      <header className="h-14 bg-[#1f2c33] flex items-center gap-2 px-3 z-10 shrink-0">
-        <button onClick={() => navigate('/')} className="p-1.5 text-[#8696a0] hover:text-[#e9edef] rounded-full transition-colors shrink-0">
-          <ArrowLeft size={20} />
-        </button>
-        <div className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer" onClick={() => otherUser && navigate(`/user/${otherUser.username}`)}>
-          <div className="relative w-9 h-9 rounded-full overflow-hidden shrink-0 bg-[#2a3942]">
-            {otherUser?.avatarUrl ? (
-              <img src={otherUser.avatarUrl} alt={otherUser.name} className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center">
-                <User size={18} className="text-[#8696a0]" />
+    <div className="flex h-full w-full overflow-hidden bg-background-primary">
+      {/* Sidebar on desktop, hidden on mobile */}
+      <ConversationsSidebar className="hidden md:flex" />
+
+      {/* Main chat viewport */}
+      <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden bg-background-primary relative">
+        <header className="app-header h-16 gap-3">
+          <div className="mx-auto flex w-full max-w-5xl items-center gap-3">
+            <button onClick={() => navigate('/')} className="md:hidden icon-btn h-10 w-10 shrink-0">
+              <ArrowLeft size={20} />
+            </button>
+            <div className="flex min-w-0 flex-1 items-center gap-3 cursor-pointer" onClick={() => { setShowInfoPanel(prev => !prev); setShowSearchPanel(false); }}>
+              <div className="relative h-10 w-10 rounded-xl overflow-hidden shrink-0 bg-surface-muted border border-border shadow-sm">
+                {otherUser?.avatarUrl ? (
+                  <img src={otherUser.avatarUrl} alt={otherUser.name} className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <User size={18} className="text-text-secondary" />
+                  </div>
+                )}
+                {otherUser?.isOnline && (
+                  <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-surface bg-brand-accent" />
+                )}
               </div>
-            )}
-            {otherUser?.isOnline && (
-              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-[#1f2c33] rounded-full" />
-            )}
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-text-primary flex items-center gap-1.5">
+                  {otherUser?.name || otherUser?.username || 'Chat'}
+                  {currentConversation?.disappearingDuration > 0 && (
+                    <Clock size={12} className="text-amber-500 animate-pulse shrink-0" title="Disappearing messages enabled" />
+                  )}
+                </p>
+                <p className={`truncate text-xs ${isTyping ? 'text-brand' : 'text-text-tertiary'}`}>
+                  {headerSubtitle}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  setShowSearchPanel(prev => !prev);
+                  setShowInfoPanel(false);
+                }}
+                className={`icon-btn h-10 w-10 shrink-0 cursor-pointer ${showSearchPanel ? 'text-brand bg-brand-soft/20' : ''}`}
+                title="Search messages"
+              >
+                <Search size={18} />
+              </button>
+
+              <div className="relative" ref={headerMenuRef}>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowHeaderMenu(prev => !prev);
+                  }}
+                  className={`icon-btn h-10 w-10 shrink-0 cursor-pointer ${showHeaderMenu ? 'text-brand bg-brand-soft/20' : ''}`}
+                  title="Chat options"
+                >
+                  <MoreVertical size={18} />
+                </button>
+                {showHeaderMenu && (
+                  <div className="absolute right-0 top-11 w-48 bg-surface border border-border shadow-soft rounded-xl py-1 z-[35] animate-in fade-in duration-100">
+                    <button
+                      onClick={() => {
+                        setShowHeaderMenu(false);
+                        setShowInfoPanel(prev => !prev);
+                        setShowSearchPanel(false);
+                      }}
+                      className="w-full text-left px-3.5 py-2 text-xs hover:bg-surface-muted text-text-primary flex items-center gap-2 cursor-pointer font-medium"
+                    >
+                      <User size={13} />
+                      Contact Info
+                    </button>
+                    <button
+                      onClick={async () => {
+                        setShowHeaderMenu(false);
+                        if (currentConversation) {
+                          await useChatStore.getState().muteConversation(currentConversation._id);
+                        }
+                      }}
+                      className="w-full text-left px-3.5 py-2 text-xs hover:bg-surface-muted text-text-primary flex items-center gap-2 cursor-pointer font-medium"
+                    >
+                      {currentConversation?.isMuted ? <Volume2 size={13} /> : <VolumeX size={13} />}
+                      {currentConversation?.isMuted ? 'Unmute notifications' : 'Mute notifications'}
+                    </button>
+                    <div className="border-t border-border/40 my-1" />
+                    <div className="px-3.5 py-1 text-[10px] font-bold text-text-tertiary uppercase tracking-wider">
+                      Disappearing Messages
+                    </div>
+                    {[
+                      { label: 'Off', val: 0 },
+                      { label: '24 Hours', val: 86400 },
+                      { label: '7 Days', val: 604800 },
+                      { label: '90 Days', val: 7776000 }
+                    ].map(opt => (
+                      <button
+                        key={opt.val}
+                        onClick={async () => {
+                          setShowHeaderMenu(false);
+                          if (currentConversation) {
+                            await useChatStore.getState().setDisappearingDuration(currentConversation._id, opt.val);
+                          }
+                        }}
+                        className={`w-full text-left px-5 py-1.5 text-xs hover:bg-surface-muted cursor-pointer flex items-center justify-between ${
+                          currentConversation?.disappearingDuration === opt.val
+                            ? 'text-brand font-bold bg-brand-soft/10'
+                            : 'text-text-primary font-medium'
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        {currentConversation?.disappearingDuration === opt.val && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-brand-accent" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="hidden rounded-full bg-brand-soft px-3 py-1 text-[11px] font-medium text-brand md:inline-flex shrink-0">
+                {otherUser?.isOnline ? 'Active now' : 'Direct message'}
+              </div>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-[#e9edef] truncate">{otherUser?.name || 'Conversation'}</p>
-            {isTyping ? (
-              <p className="text-xs text-[#00a884]">typing...</p>
-            ) : otherUser?.isOnline ? (
-              <p className="text-xs text-[#8696a0]">online</p>
-            ) : null}
-          </div>
-        </div>
-      </header>
+        </header>
 
       <main
         ref={messagesContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto relative"
-        style={{
-          backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%231f2c33' fill-opacity='0.15'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-          backgroundColor: '#0b141a'
-        }}
+        className="relative flex-1 min-h-0 overflow-y-auto bg-background-primary [background-image:linear-gradient(rgba(18,52,45,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(18,52,45,0.04)_1px,transparent_1px)] [background-size:28px_28px]"
       >
-        <div className="px-2 py-3 max-w-3xl mx-auto">
+        <div className="mx-auto w-full max-w-4xl 2xl:max-w-5xl px-2 pb-6 pt-3 sm:px-4">
           {isMessagesLoading && messages.length === 0 ? (
-            <div className="flex items-center justify-center h-full py-20">
-              <Loader2 className="w-6 h-6 animate-spin text-[#00a884]" />
+            <div className="flex flex-col gap-4 py-6 w-full animate-pulse">
+              {[...Array(6)].map((_, i) => {
+                const isOwnSkeleton = i % 2 === 0;
+                return (
+                  <div
+                    key={i}
+                    className={`flex ${isOwnSkeleton ? 'justify-end' : 'justify-start'} w-full px-3`}
+                  >
+                    <div
+                      className={`w-[60%] sm:w-[45%] h-16 rounded-2xl p-3 flex flex-col justify-between ${
+                        isOwnSkeleton
+                          ? 'bg-brand/10 border border-brand/5 rounded-tr-sm'
+                          : 'bg-surface/30 border border-border/40 rounded-tl-sm'
+                      }`}
+                    >
+                      <div className="h-3 bg-text-tertiary/10 rounded w-5/6" />
+                      <div className="h-2 bg-text-tertiary/10 rounded w-1/4 self-end" />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : messages.length === 0 ? (
-            <div className="flex items-center justify-center h-full py-20 text-[#8696a0] text-sm">
-              <div className="text-center">
-                <p className="text-lg mb-1">No messages yet</p>
-                <p className="text-xs">Say hello to start chatting!</p>
+            <div className="flex h-full items-center justify-center py-20 text-sm text-text-tertiary">
+              <div className="glass-panel max-w-sm rounded-2xl px-6 py-7 text-center">
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                  <User size={24} />
+                </div>
+                <p className="mb-1 text-base font-semibold text-text-primary">
+                  Start chatting with {otherUser?.name || otherUser?.username || 'your contact'}
+                </p>
+                <p className="text-xs text-text-secondary">Messages, media, reactions, and voice notes all stay here.</p>
               </div>
             </div>
           ) : (
             <>
               {isMessagesLoading && (
                 <div className="flex justify-center py-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#8696a0]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-brand-accent" />
                 </div>
               )}
-              {messages.map((msg, index) => (
-                <React.Fragment key={msg._id || index}>
-                  {shouldShowDate(index) && (
-                    <div className="flex justify-center py-2 sticky top-0 z-10">
-                      <span className="text-[11px] text-[#8696a0] bg-[#182229] shadow-sm px-3 py-1 rounded-md">
-                        {formatDateGroup(msg.createdAt)}
-                      </span>
+              {messages.map((msg, index) => {
+                const prevMsg = messages[index - 1];
+                const nextMsg = messages[index + 1];
+                
+                const isOwn = msg.senderId?._id === authUser?._id || msg.senderId === authUser?._id;
+                
+                const isFirstInGroup = !prevMsg || 
+                  (prevMsg.senderId?._id || prevMsg.senderId) !== (msg.senderId?._id || msg.senderId) ||
+                  new Date(msg.createdAt) - new Date(prevMsg.createdAt) > 300000; // 5 min gap
+
+                const isLastInGroup = !nextMsg || 
+                  (nextMsg.senderId?._id || nextMsg.senderId) !== (msg.senderId?._id || msg.senderId) ||
+                  new Date(nextMsg.createdAt) - new Date(msg.createdAt) > 300000;
+
+                return (
+                  <React.Fragment key={msg._id || index}>
+                    {shouldShowDate(index) && (
+                      <div className="flex justify-center py-4 sticky top-0 z-10">
+                        <span className="text-[11px] font-semibold text-text-secondary bg-surface-glass backdrop-blur-xl border border-border/70 shadow-sm px-4 py-1.5 rounded-full">
+                          {formatDateGroup(msg.createdAt)}
+                        </span>
+                      </div>
+                    )}
+                    <div 
+                      id={`msg-${msg._id}`} 
+                      className={`transition-colors duration-500 ${isFirstInGroup ? 'mt-4' : 'mt-[2px]'}`}
+                    >
+                      <MessageBubble
+                        message={msg}
+                        isOwn={isOwn}
+                        showTimestamp={shouldShowTimestamp(index)}
+                        isFirstInGroup={isFirstInGroup}
+                        isLastInGroup={isLastInGroup}
+                        onReply={handleReply}
+                        onReact={handleReact}
+                        onDelete={handleDelete}
+                        onDeleteEveryone={handleDeleteEveryone}
+                        onForward={handleForward}
+                        onEdit={handleEdit}
+                        onScrollToMessage={scrollToMessage}
+                        isSelectionMode={isSelectionMode}
+                        isSelected={selectedMessages.includes(msg._id)}
+                        onSelect={toggleMessageSelection}
+                        onEnterSelectionMode={enterSelectionMode}
+                        onLoad={handleMediaLoad}
+                        searchQuery={debouncedSearchQuery}
+                      />
                     </div>
-                  )}
-                  <MessageBubble
-                    message={msg}
-                    isOwn={msg.senderId?._id === authUser?._id || msg.senderId === authUser?._id}
-                    showTimestamp={shouldShowTimestamp(index)}
-                    onReply={handleReply}
-                    onReact={handleReact}
-                    onDelete={handleDelete}
-                    onDeleteEveryone={handleDeleteEveryone}
-                    onForward={handleForward}
-                  />
-                </React.Fragment>
-              ))}
+                  </React.Fragment>
+                );
+              })}
               {isTyping && (
-                <div className="flex justify-start px-2 mt-1">
-                  <div className="bg-[#202c33] rounded-[8px] rounded-bl-[4px] px-3 py-2.5">
-                    <TypingIndicator />
-                  </div>
+                <div className="flex justify-start px-2 mt-2">
+                  <TypingIndicator username={typingUsernames.join(', ')} />
                 </div>
               )}
               <div ref={messagesEndRef} />
@@ -268,31 +554,127 @@ const ChatThread = () => {
         </div>
 
         <AnimatePresence>
-          {showScrollBtn && (
-            <motion.button
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              onClick={scrollToBottom}
-              className="absolute bottom-4 right-4 w-9 h-9 bg-[#1f2c33] text-[#8696a0] hover:text-[#e9edef] rounded-full flex items-center justify-center shadow-lg hover:bg-[#2a3942] transition-colors z-10"
+          {isSelectionMode && (
+            <motion.div
+              initial={{ y: 100, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 100, opacity: 0 }}
+              className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 w-full max-w-lg px-4"
             >
-              <ChevronDown size={20} />
-            </motion.button>
-          )}
-        </AnimatePresence>
-      </main>
+              <div className="glass-panel flex items-center justify-between p-4 rounded-3xl shadow-2xl border border-white/20 bg-surface-glass/90">
+                <div className="flex items-center gap-4">
+                  <button 
+                    onClick={exitSelectionMode}
+                    className="p-2 rounded-xl hover:bg-surface-muted text-text-secondary transition-colors"
+                    title="Exit selection"
+                  >
+                    <X size={20} />
+                  </button>
+                  <div className="flex flex-col">
+                    <span className="text-sm font-bold text-text-primary">{selectedMessages.length} selected</span>
+                    <button 
+                      onClick={handleSelectAll} 
+                      className="text-[10px] font-medium text-brand hover:underline transition-colors text-left"
+                    >
+                      {selectedMessages.length === messages.length ? 'Deselect all' : 'Select all'}
+                    </button>
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-2">
+                  <button 
+                    onClick={handleBulkForward}
+                    disabled={selectedMessages.length === 0}
+                    className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-brand text-white shadow-lg shadow-brand/20 transition-all hover:bg-brand-light active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
+                  >
+                    <Forward size={18} />
+                    <span className="text-xs font-semibold">Forward</span>
+                  </button>
+                  <button 
+                    onClick={handleBulkDelete}
+                    disabled={selectedMessages.length === 0}
+                    className="p-2.5 rounded-2xl bg-surface-muted text-red-500 hover:bg-red-50 transition-all active:scale-95 disabled:opacity-50"
+                    title="Delete for me"
+                  >
+                    <Trash2 size={20} />
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+            )}
+          </AnimatePresence>
 
-      <div className="shrink-0">
-        <ChatInput
-          onSend={handleSend}
-          onSendMedia={handleSendMedia}
-          disabled={isSendingMessage}
-          onTypingStart={handleTypingStart}
-          onTypingStop={handleTypingStop}
-          replyTo={replyToMessage}
-          onCancelReply={() => setReplyToMessage(null)}
-        />
+          {/* Floating scroll-to-bottom button */}
+          <AnimatePresence>
+            {showScrollBottom && (
+              <motion.button
+                initial={{ scale: 0, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0, opacity: 0 }}
+                onClick={() => {
+                  messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+                  setUnreadCountSinceScrollUp(0);
+                }}
+                className="absolute bottom-24 right-6 sm:right-8 z-30 w-10 h-10 bg-surface border border-border rounded-full flex items-center justify-center shadow-card text-text-secondary hover:text-text-primary hover:bg-surface-muted transition-all active:scale-95 cursor-pointer"
+              >
+                <ChevronDown size={20} />
+                {unreadCountSinceScrollUp > 0 && (
+                  <span className="absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-accent px-1.5 text-[10px] font-bold text-white shadow-sm">
+                    {unreadCountSinceScrollUp}
+                  </span>
+                )}
+              </motion.button>
+            )}
+          </AnimatePresence>
+        </main>
+
+        <div className="sticky bottom-0 z-20 shrink-0">
+          <ChatInput
+            onSend={handleSend}
+            onSendMedia={handleSendMedia}
+            disabled={isSendingMessage}
+            onTypingStart={handleTypingStart}
+            onTypingStop={handleTypingStop}
+            replyTo={replyToMessage}
+            onCancelReply={() => setReplyToMessage(null)}
+            editingMessage={editingMessage}
+            onEditSave={handleEditSave}
+            onCancelEdit={cancelEditing}
+          />
+        </div>
+
+        {forwardingMessages.length > 0 && (
+          <ForwardDialog
+            messages={forwardingMessages}
+            onClose={() => {
+              setForwardingMessages([]);
+              exitSelectionMode();
+            }}
+          />
+        )}
       </div>
+      <AnimatePresence>
+        {showInfoPanel && (
+          <ChatInfoPanel
+            conversation={currentConversation}
+            user={otherUser}
+            messages={messages}
+            onClose={() => setShowInfoPanel(false)}
+          />
+        )}
+        {showSearchPanel && (
+          <MessageSearchPanel
+            messages={messages}
+            query={searchQuery}
+            setQuery={setSearchQuery}
+            onClose={() => {
+              setShowSearchPanel(false);
+              setSearchQuery('');
+            }}
+            onScrollToMessage={scrollToMessage}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 };

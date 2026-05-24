@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFollowStore } from '../store/useFollowStore';
 import { axiosInstance } from '../lib/axios';
-import { Bell, Loader2, Inbox, User, UserPlus, Check, X, Clock, ChevronRight } from 'lucide-react';
+import { Bell, Loader2, Inbox, User, UserPlus, Check, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import FollowRequestCard from '../components/follow/FollowRequestCard';
 
@@ -12,7 +12,7 @@ const NotificationItem = ({ notification }) => {
   if (!user) return null;
 
   const timeAgo = () => {
-    const diff = Date.now() - new Date(notification.createdAt).getTime();
+    const diff = new Date().getTime() - new Date(notification.createdAt).getTime();
     const mins = Math.floor(diff / 60000);
     if (mins < 1) return 'Just now';
     if (mins < 60) return `${mins}m ago`;
@@ -26,7 +26,7 @@ const NotificationItem = ({ notification }) => {
   const getIcon = () => {
     switch (notification.type) {
       case 'follow_request': return <UserPlus size={16} className="text-amber-500" />;
-      case 'follow_accepted': return <Check size={16} className="text-green-500" />;
+      case 'follow_accepted': return <Check size={16} className="text-brand-accent" />;
       default: return <Bell size={16} />;
     }
   };
@@ -43,10 +43,11 @@ const NotificationItem = ({ notification }) => {
     <motion.div
       initial={{ opacity: 0, y: 5 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`flex items-center gap-3 p-3 rounded-xl transition-colors cursor-pointer ${notification.read ? 'opacity-70' : 'bg-background-secondary/10'}`}
+      transition={{ duration: 0.14 }}
+      className={`list-row flex items-center gap-3 p-3 cursor-pointer ${notification.read ? 'opacity-75' : 'bg-brand-soft/45'}`}
       onClick={() => navigate(`/user/${user.username}`)}
     >
-      <div className="w-10 h-10 rounded-full overflow-hidden border border-gray-700 shrink-0 bg-gray-800">
+      <div className="w-10 h-10 rounded-xl overflow-hidden border border-border shrink-0 bg-surface-muted">
         {user.avatarUrl ? (
           <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
         ) : (
@@ -81,6 +82,7 @@ const Notifications = () => {
         setNotifications(res.data.notifications);
         await axiosInstance.put('/notifications/read');
       } catch {
+        // Keep the page usable even if notification sync fails.
       } finally {
         setLoading(false);
       }
@@ -91,20 +93,39 @@ const Notifications = () => {
   const allEmpty = !loading && notifications.length === 0 && followRequests.length === 0;
 
   return (
-    <div className="h-full flex flex-col bg-background-primary overflow-hidden">
-      <header className="h-16 border-b border-gray-800 bg-background-secondary/50 backdrop-blur-md flex items-center gap-3 px-4 sm:px-6 z-10 shrink-0">
-        <Bell size={20} className="text-brand-accent" />
+    <div className="app-page">
+      <header className="app-header gap-3">
+        <Bell size={20} className="text-brand" />
         <h1 className="text-xl font-semibold tracking-tight">Alerts</h1>
       </header>
 
       <main className="flex-1 overflow-y-auto">
-        <div className="max-w-lg mx-auto p-4 sm:p-6 space-y-4">
+        <div className="content-wrap max-w-3xl space-y-5">
+          <section className="glass-panel rounded-[28px] px-5 py-5 sm:px-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-[0.16em] text-text-tertiary">Inbox</p>
+                <h2 className="mt-1 text-2xl font-semibold text-text-primary">Follow requests and activity updates in one place.</h2>
+              </div>
+              <div className="flex gap-3 text-sm">
+                <div className="soft-card min-w-[120px] px-4 py-3">
+                  <p className="text-xs text-text-tertiary">Pending</p>
+                  <p className="mt-1 text-lg font-semibold text-text-primary">{followRequests.length}</p>
+                </div>
+                <div className="soft-card min-w-[120px] px-4 py-3">
+                  <p className="text-xs text-text-tertiary">History</p>
+                  <p className="mt-1 text-lg font-semibold text-text-primary">{notifications.length}</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
           {loading ? (
-            <div className="flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-brand" /></div>
+            <div className="soft-card flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-brand-accent" /></div>
           ) : allEmpty ? (
             <div className="flex items-center justify-center h-full min-h-[60vh]">
-              <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="text-center max-w-md p-8">
-                <div className="w-16 h-16 bg-gray-800/50 rounded-full flex items-center justify-center mx-auto mb-4">
+              <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.16 }} className="soft-card text-center max-w-md p-8">
+                <div className="w-16 h-16 bg-surface-muted rounded-2xl flex items-center justify-center mx-auto mb-4">
                   <Inbox size={28} className="text-text-tertiary" />
                 </div>
                 <h2 className="text-xl font-semibold mb-2">No notifications</h2>
@@ -114,27 +135,36 @@ const Notifications = () => {
           ) : (
             <>
               {followRequests.length > 0 && (
-                <>
+                <section className="space-y-3">
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-medium text-text-primary">Follow Requests</h2>
-                    <span className="text-xs text-text-tertiary bg-gray-800 px-2 py-0.5 rounded-full">
+                    <span className="text-xs text-text-tertiary bg-surface-muted px-2 py-0.5 rounded-full">
                       {followRequests.length} pending
                     </span>
                   </div>
-                  {followRequests.map((request) => (
-                    <FollowRequestCard key={request._id} request={request} />
-                  ))}
-                </>
+                  <div className="space-y-3">
+                    {followRequests.map((request) => (
+                      <FollowRequestCard key={request._id} request={request} />
+                    ))}
+                  </div>
+                </section>
               )}
 
               {notifications.length > 0 && (
-                <>
-                  {followRequests.length > 0 && <div className="border-t border-gray-800/50 pt-4" />}
-                  <h2 className="text-sm font-medium text-text-primary">History</h2>
-                  {notifications.map((n) => (
-                    <NotificationItem key={n._id} notification={n} />
-                  ))}
-                </>
+                <section className="space-y-3">
+                  {followRequests.length > 0 && <div className="border-t border-border/70 pt-4" />}
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-medium text-text-primary">Recent Activity</h2>
+                    <span className="text-xs text-text-tertiary">Newest first</span>
+                  </div>
+                  <div className="soft-card p-2 sm:p-3">
+                    <div className="space-y-2">
+                      {notifications.map((n) => (
+                        <NotificationItem key={n._id} notification={n} />
+                      ))}
+                    </div>
+                  </div>
+                </section>
               )}
             </>
           )}

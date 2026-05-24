@@ -27,7 +27,7 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
 app.use(cors({
-  origin: [process.env.CLIENT_URL, 'http://localhost:5173', 'http://localhost:5174'],
+  origin: [process.env.CLIENT_URL, 'http://localhost:5173', 'http://localhost:5174'].filter(Boolean),
   credentials: true
 }));
 
@@ -63,6 +63,10 @@ const migrateFollowData = async () => {
   try {
     const db = mongoose.connection.db;
     if (!db) return;
+
+    // Check if migration already ran
+    const migrationFlag = await db.collection('_migrations').findOne({ name: 'follow_data_v1' });
+    if (migrationFlag) return;
 
     // Drop stale index from old schema
     try {
@@ -111,6 +115,10 @@ const migrateFollowData = async () => {
     if (recountCount > 0) {
       console.log(`Recalculated counts for ${recountCount} users`);
     }
+
+    // Mark migration as done
+    await db.collection('_migrations').insertOne({ name: 'follow_data_v1', ranAt: new Date() });
+    console.log('Migration follow_data_v1 completed');
   } catch (error) {
     console.error('Migration error (non-fatal):', error.message);
   }

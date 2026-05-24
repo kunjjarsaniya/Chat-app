@@ -5,7 +5,8 @@ import User from '../models/User.js';
 import Message from '../models/Message.js';
 
 let io = null;
-const onlineUsers = new Map();
+// Per-user multiple socket IDs track karva (multi-tab support)
+const onlineUsers = new Map(); // userId → Set<socketId>
 
 export const initializeSocket = (server) => {
   io = new Server(server, {
@@ -46,7 +47,10 @@ export const initializeSocket = (server) => {
 
   io.on('connection', async (socket) => {
     const userId = socket.user._id.toString();
-    onlineUsers.set(userId, socket.id);
+
+    // Multi-tab: track all socket IDs per user
+    if (!onlineUsers.has(userId)) onlineUsers.set(userId, new Set());
+    onlineUsers.get(userId).add(socket.id);
 
     await User.findByIdAndUpdate(userId, { isOnline: true, lastSeen: new Date() });
 
@@ -54,10 +58,17 @@ export const initializeSocket = (server) => {
     socket.broadcast.emit('user:online', { userId });
 
     socket.on('disconnect', async () => {
-      onlineUsers.delete(userId);
-      const now = new Date();
-      await User.findByIdAndUpdate(userId, { isOnline: false, lastSeen: now });
-      socket.broadcast.emit('user:offline', { userId, lastSeen: now });
+      const userSockets = onlineUsers.get(userId);
+      if (userSockets) {
+        userSockets.delete(socket.id);
+        if (userSockets.size === 0) {
+          // Only mark offline when ALL tabs/devices disconnect
+          onlineUsers.delete(userId);
+          const now = new Date();
+          await User.findByIdAndUpdate(userId, { isOnline: false, lastSeen: now });
+          socket.broadcast.emit('user:offline', { userId, lastSeen: now });
+        }
+      }
     });
 
     socket.on('join-conversations', async (conversationIds) => {
@@ -108,33 +119,33 @@ export const initializeSocket = (server) => {
     });
 
     socket.on('follow:request-sent', (data) => {
-      const targetSocketId = onlineUsers.get(data.targetUserId);
-      if (targetSocketId) {
-        io.to(targetSocketId).emit('follow:request-sent', {
+      const userSockets = onlineUsers.get(data.targetUserId);
+      if (userSockets) {
+        userSockets.forEach(sid => io.to(sid).emit('follow:request-sent', {
           fromUserId: userId,
           fromUsername: socket.user.username,
           fromName: socket.user.name,
           fromAvatarUrl: socket.user.avatarUrl
-        });
+        }));
       }
     });
 
     socket.on('follow:accepted', (data) => {
-      const targetSocketId = onlineUsers.get(data.targetUserId);
-      if (targetSocketId) {
-        io.to(targetSocketId).emit('follow:accepted', {
+      const userSockets = onlineUsers.get(data.targetUserId);
+      if (userSockets) {
+        userSockets.forEach(sid => io.to(sid).emit('follow:accepted', {
           byUserId: userId,
           byUsername: socket.user.username
-        });
+        }));
       }
     });
 
     socket.on('follow:declined', (data) => {
-      const targetSocketId = onlineUsers.get(data.targetUserId);
-      if (targetSocketId) {
-        io.to(targetSocketId).emit('follow:declined', {
+      const userSockets = onlineUsers.get(data.targetUserId);
+      if (userSockets) {
+        userSockets.forEach(sid => io.to(sid).emit('follow:declined', {
           byUserId: userId
-        });
+        }));
       }
     });
   });
@@ -142,9 +153,6 @@ export const initializeSocket = (server) => {
   return io;
 };
 
-export const getIO = () => {
-  if (!io) throw new Error('Socket.io not initialized');
-  return io;
-};
+export const getIO = () => io;
 
 export const getOnlineUsers = () => onlineUsers;

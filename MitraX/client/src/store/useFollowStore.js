@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { axiosInstance } from '../lib/axios';
 import toast from 'react-hot-toast';
 
-export const useFollowStore = create((set, get) => ({
+export const useFollowStore = create((set) => ({
   searchedUsers: [],
   isSearchingUsers: false,
   followRequests: [],
@@ -24,6 +24,7 @@ export const useFollowStore = create((set, get) => ({
       const res = await axiosInstance.get(`/follow/search?q=${encodeURIComponent(query)}`);
       set({ searchedUsers: res.data });
     } catch {
+      // Search is optional; clear stale results on failure.
       set({ searchedUsers: [] });
     } finally {
       set({ isSearchingUsers: false });
@@ -67,9 +68,32 @@ export const useFollowStore = create((set, get) => ({
   acceptFollowRequest: async (requestId) => {
     try {
       await axiosInstance.post(`/follow/accept/${requestId}`);
-      set(state => ({
-        followRequests: state.followRequests.filter(r => r._id !== requestId),
-      }));
+      set(state => {
+        const req = state.followRequests.find(r => r._id === requestId);
+        const userId = req?.user?._id;
+        
+        const updatedSearched = userId
+          ? state.searchedUsers.map(u => {
+              if (u._id === userId) {
+                const isFollowing = state.following.some(f => f._id === userId);
+                return { ...u, followStatus: isFollowing ? 'mutual' : 'follows-you' };
+              }
+              return u;
+            })
+          : state.searchedUsers;
+
+        const nextStatus = userId
+          ? (state.following.some(f => f._id === userId) ? 'mutual' : 'follows-you')
+          : null;
+
+        return {
+          followRequests: state.followRequests.filter(r => r._id !== requestId),
+          searchedUsers: updatedSearched,
+          followStatus: userId && nextStatus
+            ? { ...state.followStatus, [userId]: nextStatus }
+            : state.followStatus
+        };
+      });
       toast.success('Follow request accepted');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to accept request');
@@ -79,9 +103,33 @@ export const useFollowStore = create((set, get) => ({
   declineFollowRequest: async (requestId) => {
     try {
       await axiosInstance.post(`/follow/decline/${requestId}`);
-      set(state => ({
-        followRequests: state.followRequests.filter(r => r._id !== requestId),
-      }));
+      set(state => {
+        const req = state.followRequests.find(r => r._id === requestId);
+        const userId = req?.user?._id;
+        
+        const updatedSearched = userId
+          ? state.searchedUsers.map(u => {
+              if (u._id === userId) {
+                const isFollowing = state.following.some(f => f._id === userId);
+                return { ...u, followStatus: isFollowing ? 'following' : 'none' };
+              }
+              return u;
+            })
+          : state.searchedUsers;
+
+        const nextStatus = userId
+          ? (state.following.some(f => f._id === userId) ? 'following' : 'none')
+          : null;
+
+        return {
+          followRequests: state.followRequests.filter(r => r._id !== requestId),
+          searchedUsers: updatedSearched,
+          followStatus: userId && nextStatus
+            ? { ...state.followStatus, [userId]: nextStatus }
+            : state.followStatus
+        };
+      });
+      toast.success('Follow request declined');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to decline request');
     }
@@ -127,6 +175,7 @@ export const useFollowStore = create((set, get) => ({
         isLoadingFollowers: false,
       }));
     } catch {
+      // Keep current follower list if pagination fails.
       set({ isLoadingFollowers: false });
     }
   },
@@ -143,6 +192,7 @@ export const useFollowStore = create((set, get) => ({
         isLoadingFollowing: false,
       }));
     } catch {
+      // Keep current following list if pagination fails.
       set({ isLoadingFollowing: false });
     }
   },
@@ -152,6 +202,7 @@ export const useFollowStore = create((set, get) => ({
       const res = await axiosInstance.get('/follow/pending');
       set({ followRequests: res.data });
     } catch {
+      // Pending requests are optional for page rendering.
       set({ followRequests: [] });
     }
   },
@@ -164,6 +215,7 @@ export const useFollowStore = create((set, get) => ({
       }));
       return res.data.status;
     } catch {
+      // Treat missing status as not following.
       return 'none';
     }
   },

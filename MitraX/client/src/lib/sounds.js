@@ -26,6 +26,7 @@ export const playMessageSound = () => {
     oscillator.start(ctx.currentTime);
     oscillator.stop(ctx.currentTime + 0.2);
   } catch {
+    // Audio warm-up can fail before user interaction.
   }
 };
 
@@ -49,5 +50,6 @@ export const playNotificationSound = () => {
       oscillator.stop(ctx.currentTime + offset + 0.15);
     });
   } catch {
+    // Notification sound is optional.
   }
 };
