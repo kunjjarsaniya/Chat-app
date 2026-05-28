@@ -1,4 +1,9 @@
 import User from '../models/User.js';
+import FollowRequest from '../models/FollowRequest.js';
+import Conversation from '../models/Conversation.js';
+import Message from '../models/Message.js';
+import Notification from '../models/Notification.js';
+import mongoose from 'mongoose';
 import cloudinary from '../config/cloudinary.js';
 import { generateToken } from './authController.js';
 
@@ -99,12 +104,20 @@ export const updateProfile = async (req, res) => {
 
 export const getUserByUsername = async (req, res) => {
   try {
-    const user = await User.findOne({ username: req.params.username }).select('name username avatarUrl bio followersCount followingCount isOnline lastSeen createdAt following');
+    const user = await User.findOne({ username: req.params.username }).select('name username avatarUrl bio followersCount followingCount isOnline lastSeen createdAt following blockedUsers');
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
 
     const isSelf = req.user._id.toString() === user._id.toString();
+
+    if (!isSelf) {
+      const isBlocked = (user.blockedUsers || []).some(id => id.toString() === req.user._id.toString()) ||
+                        (req.user.blockedUsers || []).some(id => id.toString() === user._id.toString());
+      if (isBlocked) {
+        return res.status(404).json({ message: 'User not found' });
+      }
+    }
 
     let isMutual = false;
     if (!isSelf) {
@@ -156,17 +169,124 @@ export const searchUsers = async (req, res) => {
       return res.status(200).json([]);
     }
 
-    const escaped = q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const prefixRegex = new RegExp('^' + escaped, 'i');
+    const trimmed = q.trim();
+    const blockedByMe = req.user.blockedUsers || [];
+
+    let queryFilter;
+    if (mongoose.Types.ObjectId.isValid(trimmed)) {
+      queryFilter = { _id: new mongoose.Types.ObjectId(trimmed) };
+    } else {
+      const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      queryFilter = { username: new RegExp('^' + escaped + '$', 'i') };
+    }
+
     const users = await User.find({
       $and: [
         { _id: { $ne: req.user._id } },
-        { $or: [{ username: prefixRegex }, { name: prefixRegex }] }
+        queryFilter,
+        { _id: { $nin: blockedByMe } },
+        { blockedUsers: { $ne: req.user._id } }
       ]
     }).select('name username avatarUrl bio followersCount followingCount isOnline lastSeen')
       .limit(20);
 
     res.status(200).json(users);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+const withTransaction = async (operations) => {
+  let session;
+  try {
+    session = await mongoose.startSession();
+    session.startTransaction();
+    await operations(session);
+    await session.commitTransaction();
+  } catch (txErr) {
+    if (session) {
+      try { await session.abortTransaction(); } catch {}
+    }
+    throw txErr;
+  } finally {
+    if (session) await session.endSession();
+  }
+};
+
+export const deleteAccount = async (req, res) => {
+  const userId = req.user._id;
+
+  try {
+    try {
+      await withTransaction(async (session) => {
+        // 1. Remove from followers/following
+        const followers = await User.find({ following: userId }).session(session);
+        for (const u of followers) {
+          u.following = u.following.filter(id => id.toString() !== userId.toString());
+          u.followingCount = Math.max(0, u.following.length);
+          await u.save({ session });
+        }
+
+        const following = await User.find({ followers: userId }).session(session);
+        for (const u of following) {
+          u.followers = u.followers.filter(id => id.toString() !== userId.toString());
+          u.followersCount = Math.max(0, u.followers.length);
+          await u.save({ session });
+        }
+
+        // 2. Delete conversations
+        const conversations = await Conversation.find({ participants: userId });
+        const convIds = conversations.map(c => c._id);
+        await Conversation.deleteMany({ _id: { $in: convIds } }, { session });
+        await Message.deleteMany({ conversationId: { $in: convIds } }, { session });
+
+        // 3. Delete follow requests
+        await FollowRequest.deleteMany({
+          $or: [{ from: userId }, { to: userId }]
+        }, { session });
+
+        // 4. Delete notifications
+        await Notification.deleteMany({
+          $or: [{ recipientId: userId }, { fromUserId: userId }]
+        }, { session });
+
+        // 5. Delete user
+        await User.findByIdAndDelete(userId, { session });
+      });
+    } catch (txError) {
+      // Fallback: non-transactional deletion
+      const followers = await User.find({ following: userId });
+      for (const u of followers) {
+        u.following = u.following.filter(id => id.toString() !== userId.toString());
+        u.followingCount = Math.max(0, u.following.length);
+        await u.save();
+      }
+
+      const following = await User.find({ followers: userId });
+      for (const u of following) {
+        u.followers = u.followers.filter(id => id.toString() !== userId.toString());
+        u.followersCount = Math.max(0, u.followers.length);
+        await u.save();
+      }
+
+      const conversations = await Conversation.find({ participants: userId });
+      const convIds = conversations.map(c => c._id);
+      await Conversation.deleteMany({ _id: { $in: convIds } });
+      await Message.deleteMany({ conversationId: { $in: convIds } });
+
+      await FollowRequest.deleteMany({
+        $or: [{ from: userId }, { to: userId }]
+      });
+
+      await Notification.deleteMany({
+        $or: [{ recipientId: userId }, { fromUserId: userId }]
+      });
+
+      await User.findByIdAndDelete(userId);
+    }
+
+    res.clearCookie('jwt');
+    res.status(200).json({ message: 'Account deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

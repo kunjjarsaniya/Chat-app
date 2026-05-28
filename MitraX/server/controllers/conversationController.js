@@ -16,23 +16,34 @@ export const getConversations = async (req, res) => {
       select: 'content type createdAt senderId'
     });
 
-    const result = conversations.map(conv => {
-      const otherUser = conv.participants[0] || null;
-      const unreadCount = conv.unreadCounts?.get?.(req.user._id.toString()) || 0;
-      const isPinned = (conv.pinnedBy || []).some(id => id.toString() === req.user._id.toString());
-      const isMuted = (conv.mutedBy || []).some(id => id.toString() === req.user._id.toString());
-      return {
-        _id: conv._id,
-        otherUser,
-        lastMessage: conv.lastMessage,
-        lastMessageAt: conv.lastMessageAt,
-        unreadCount,
-        isPinned,
-        isMuted,
-        disappearingDuration: conv.disappearingDuration || 0,
-        createdAt: conv.createdAt
-      };
-    });
+    const myFollowingSet = new Set((req.user.following || []).map(id => id.toString()));
+    const myFollowersSet = new Set((req.user.followers || []).map(id => id.toString()));
+
+    const result = conversations
+      .map(conv => {
+        const otherUser = conv.participants[0] || null;
+        if (!otherUser) return null;
+
+        const otherUserIdStr = otherUser._id.toString();
+        const isMutual = myFollowingSet.has(otherUserIdStr) && myFollowersSet.has(otherUserIdStr);
+        if (!isMutual) return null;
+
+        const unreadCount = conv.unreadCounts?.get?.(req.user._id.toString()) || 0;
+        const isPinned = (conv.pinnedBy || []).some(id => id.toString() === req.user._id.toString());
+        const isMuted = (conv.mutedBy || []).some(id => id.toString() === req.user._id.toString());
+        return {
+          _id: conv._id,
+          otherUser,
+          lastMessage: conv.lastMessage,
+          lastMessageAt: conv.lastMessageAt,
+          unreadCount,
+          isPinned,
+          isMuted,
+          disappearingDuration: conv.disappearingDuration || 0,
+          createdAt: conv.createdAt
+        };
+      })
+      .filter(Boolean);
 
     // Pinned chats sorted first, then by lastMessageAt / createdAt
     result.sort((a, b) => {

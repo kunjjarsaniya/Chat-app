@@ -35,7 +35,7 @@ const FollowersList = ({ isOpen, onClose }) => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm"
+          className="modal-backdrop items-end justify-center sm:items-center"
           onClick={onClose}
         >
           <motion.div
@@ -44,7 +44,7 @@ const FollowersList = ({ isOpen, onClose }) => {
             exit={{ opacity: 0, y: 50 }}
             transition={{ duration: 0.16 }}
             onClick={(e) => e.stopPropagation()}
-            className="glass-panel w-full max-h-[76vh] rounded-t-xl sm:max-w-md sm:rounded-xl flex flex-col overflow-hidden"
+            className="glass-panel flex max-h-[76vh] w-full flex-col overflow-hidden rounded-t-2xl sm:max-w-md sm:rounded-2xl"
           >
             <div className="flex items-center justify-between p-4 border-b border-border/80">
               <div className="flex gap-4">
@@ -73,7 +73,7 @@ const FollowersList = ({ isOpen, onClose }) => {
                 <div className="space-y-1">
                   {list.map((item) => (
                     <div key={item._id} className="list-row flex items-center gap-3 p-2.5">
-                      <div className="w-9 h-9 rounded-xl overflow-hidden border border-border shrink-0 bg-surface-muted">
+                      <div className="avatar-frame h-9 w-9 shrink-0">
                         {item.avatarUrl ? (
                           <img src={item.avatarUrl} alt={item.name} className="w-full h-full object-cover" />
                         ) : (

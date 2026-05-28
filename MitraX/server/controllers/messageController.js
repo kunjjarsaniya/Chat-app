@@ -1,12 +1,42 @@
 import mongoose from 'mongoose';
 import Conversation from '../models/Conversation.js';
 import Message from '../models/Message.js';
+import User from '../models/User.js';
 import cloudinary from '../config/cloudinary.js';
 import streamifier from 'streamifier';
 
 // Configurable time limits (in milliseconds)
 const EDIT_TIME_LIMIT_MS = 15 * 60 * 1000;   // 15 minutes
 const DELETE_TIME_LIMIT_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+const validateChatPermission = async (conversation, userId) => {
+  const otherUserId = conversation.participants.find(p => !p.equals(userId));
+  if (!otherUserId) return { allowed: true };
+
+  const [currentUser, otherUser] = await Promise.all([
+    User.findById(userId).select('following blockedUsers'),
+    User.findById(otherUserId).select('following blockedUsers')
+  ]);
+
+  if (!currentUser || !otherUser) {
+    return { allowed: false, status: 404, message: 'User not found' };
+  }
+
+  const isBlocked = (currentUser.blockedUsers || []).some(id => id.toString() === otherUserId.toString()) ||
+                    (otherUser.blockedUsers || []).some(id => id.toString() === userId.toString());
+  if (isBlocked) {
+    return { allowed: false, status: 403, message: 'Action blocked due to block relationship' };
+  }
+
+  const iFollowThem = (currentUser.following || []).some(f => f.toString() === otherUserId.toString());
+  const theyFollowMe = (otherUser.following || []).some(f => f.toString() === userId.toString());
+
+  if (!iFollowThem || !theyFollowMe) {
+    return { allowed: false, status: 403, message: 'Old Chat avaliable but dont send new chat', code: 'CHAT_DISABLED' };
+  }
+
+  return { allowed: true };
+};
 
 export const getMessages = async (req, res) => {
   try {
@@ -80,6 +110,11 @@ export const sendMessage = async (req, res) => {
 
     if (!conversation.participants.some(p => p.equals(req.user._id))) {
       return res.status(403).json({ message: 'Not a participant' });
+    }
+
+    const permission = await validateChatPermission(conversation, req.user._id);
+    if (!permission.allowed) {
+      return res.status(permission.status).json({ message: permission.message, code: permission.code });
     }
 
     const messageData = {
@@ -156,6 +191,11 @@ export const sendMediaMessage = async (req, res) => {
     }
     if (!conversation.participants.some(p => p.equals(req.user._id))) {
       return res.status(403).json({ message: 'Not a participant' });
+    }
+
+    const permission = await validateChatPermission(conversation, req.user._id);
+    if (!permission.allowed) {
+      return res.status(permission.status).json({ message: permission.message, code: permission.code });
     }
 
     let type = 'file';
@@ -493,6 +533,11 @@ export const forwardMessage = async (req, res) => {
     }
     if (!targetConversation.participants.some(p => p.equals(req.user._id))) {
       return res.status(403).json({ message: 'Not a participant in target conversation' });
+    }
+
+    const permission = await validateChatPermission(targetConversation, req.user._id);
+    if (!permission.allowed) {
+      return res.status(permission.status).json({ message: permission.message, code: permission.code });
     }
 
     const messageData = {

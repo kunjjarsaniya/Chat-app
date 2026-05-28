@@ -10,13 +10,13 @@ const MessageInfoModal = ({ message, onClose }) => {
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+      className="modal-backdrop items-center justify-center"
       onClick={onClose}
     >
       <motion.div
         initial={{ scale: 0.93, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.93, opacity: 0 }} transition={{ duration: 0.14 }}
-        className="bg-surface rounded-2xl shadow-2xl border border-border w-full max-w-sm overflow-hidden"
+        className="modal-panel max-w-sm"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">

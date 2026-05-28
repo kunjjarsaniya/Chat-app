@@ -1,13 +1,11 @@
 import { io } from 'socket.io-client';
 
-const SOCKET_URL = import.meta.env.MODE === 'development'
-  ? 'http://localhost:5001'
-  : '/';
+const SOCKET_URL = import.meta.env.VITE_SERVER_URL || '';
 
 let socket = null;
 
 export const connectSocket = () => {
-  if (socket?.connected) return socket;
+  if (socket) return socket;
   socket = io(SOCKET_URL, {
     withCredentials: true,
     transports: ['websocket', 'polling']

@@ -75,11 +75,12 @@ const Register = () => {
       title="MitraX Connect" 
       subtitle="Join a secure, beautifully animated social network. Create your account and start connecting."
     >
-      <div className="text-center mb-8 lg:text-left">
-        <h2 className="text-3xl font-bold text-text-primary mb-2">
+      <div className="mb-8 text-center lg:text-left">
+        <p className="section-kicker mb-2">{step === 1 ? 'Get started' : 'Secure check'}</p>
+        <h2 className="mb-2 text-3xl font-bold text-text-primary">
           {step === 1 ? 'Create an account' : 'Verify Email'}
         </h2>
-        <p className="text-text-secondary text-sm">
+        <p className="text-sm leading-6 text-text-secondary">
           {step === 1 
             ? 'Join MitraX to start connecting privately' 
             : `We've sent a 6-digit code to ${formData.email}. It expires in 1 minute.`}
@@ -173,7 +174,7 @@ const Register = () => {
               {isSendingOTP ? (
                 <Loader2 className="animate-spin" size={20} />
               ) : (
-                <>Next Step <RefreshCw size={18} className="ml-1" /></>
+                <>Next Step <RefreshCw size={18} /></>
               )}
             </motion.button>
           </motion.form>
@@ -223,7 +224,7 @@ const Register = () => {
               <button 
                 type="button"
                 onClick={() => setStep(1)}
-                className="flex items-center justify-center gap-2 text-sm text-text-secondary hover:text-text-primary transition-colors py-2"
+                className="flex items-center justify-center gap-2 rounded-2xl py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-muted hover:text-text-primary"
               >
                 <ArrowLeft size={16} /> Edit Details
               </button>
@@ -264,7 +265,7 @@ const Register = () => {
               transition={{ duration: 0.14 }}
               onClick={() => gLogin()}
               type="button"
-              className="w-full flex items-center justify-center gap-3 bg-surface/90 border border-border text-text-primary font-semibold py-2.5 rounded-xl shadow-sm transition-all duration-150 hover:bg-surface"
+              className="btn-secondary"
             >
               <img src="https://www.svgrepo.com/show/475656/google-color.svg" alt="Google" className="w-5 h-5" />
               Sign up with Google

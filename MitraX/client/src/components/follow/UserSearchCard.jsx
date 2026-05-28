@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFollowStore } from '../../store/useFollowStore';
-import { User, UserPlus, Check, X, Loader2 } from 'lucide-react';
+import { User, UserPlus, Check, X, Loader2, ShieldBan, ShieldOff } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const UserSearchCard = ({ user }) => {
@@ -93,10 +93,10 @@ const UserSearchCard = ({ user }) => {
       initial={{ opacity: 0, y: 5 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.14 }}
-      className="list-row flex items-center gap-3 p-3 cursor-pointer group"
+      className="list-row group flex cursor-pointer items-center gap-3 p-3"
       onClick={() => navigate(`/user/${user.username}`)}
     >
-      <div className="w-11 h-11 rounded-xl overflow-hidden border border-border shrink-0 bg-surface-muted">
+      <div className="avatar-frame h-11 w-11 shrink-0">
         {user.avatarUrl ? (
           <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
         ) : (

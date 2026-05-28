@@ -161,10 +161,6 @@ const ChatInput = ({ onSend, onSendMedia, disabled, onTypingStart, onTypingStop,
     setPreviewUrl(null);
   };
 
-  const handleRemoveFile = () => {
-    clearFile();
-  };
-
   const clearRecordedAudio = () => {
     if (recordedUrlRef.current) {
       URL.revokeObjectURL(recordedUrlRef.current);
@@ -290,19 +286,19 @@ const ChatInput = ({ onSend, onSendMedia, disabled, onTypingStart, onTypingStop,
   const isImage = selectedFile?.type?.startsWith('image/');
   const isVideo = selectedFile?.type?.startsWith('video/');
   const isAudio = selectedFile?.type?.startsWith('audio/');
-  const isDocument = selectedFile && !isImage && !isVideo && !isAudio;
   const canRecord = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
   const showSendButton = value.trim().length > 0 || !!selectedFile || !!recordedAudio;
 
   return (
-    <form onSubmit={handleSubmit} className="border-t border-border/40 bg-surface-glass backdrop-blur-3xl shadow-[0_-10px_30px_rgba(18,52,45,0.05)]">
-      {replyTo && (
+    <form onSubmit={handleSubmit} className="border-t border-border/70 bg-background-primary w-full">
+      <div className="mx-auto max-w-4xl w-full flex flex-col">
+        {replyTo && (
         <motion.div 
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
-          className="flex items-center gap-3 px-4 py-3 bg-surface-glass backdrop-blur-xl border-l-[4px] border-brand relative overflow-hidden group shadow-[inset_0_-1px_0_rgba(0,0,0,0.05)]"
+          className="group relative flex items-center gap-3 overflow-hidden border-l-[4px] border-brand bg-surface-glass px-4 py-3 shadow-[inset_0_-1px_0_rgba(0,0,0,0.05)] backdrop-blur-xl"
         >
           <div className="absolute inset-0 bg-gradient-to-r from-brand/5 to-transparent pointer-events-none" />
           <div className="w-9 h-9 rounded-xl bg-brand/10 flex items-center justify-center shrink-0 shadow-sm border border-brand/10">
@@ -331,7 +327,7 @@ const ChatInput = ({ onSend, onSendMedia, disabled, onTypingStart, onTypingStop,
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
-          className="flex items-center gap-3 px-4 py-3 bg-brand-soft/30 backdrop-blur-xl border-l-[4px] border-brand-accent relative overflow-hidden"
+          className="relative flex items-center gap-3 overflow-hidden border-l-[4px] border-brand-accent bg-brand-soft/30 px-4 py-3 backdrop-blur-xl"
         >
           <div className="w-9 h-9 rounded-xl bg-brand-accent/10 flex items-center justify-center shrink-0 shadow-sm border border-brand-accent/10">
             <Pencil size={18} className="text-brand-accent" />
@@ -351,7 +347,7 @@ const ChatInput = ({ onSend, onSendMedia, disabled, onTypingStart, onTypingStop,
       )}
 
       {selectedFile && (
-        <div className="px-4 py-3 bg-surface-muted border-b border-border/40 flex items-center gap-3 animate-in slide-in-from-bottom-2 duration-200">
+        <div className="flex animate-in items-center gap-3 border-b border-border/40 bg-surface-muted/70 px-4 py-3 duration-200 slide-in-from-bottom-2">
           <div className="relative w-12 h-12 rounded-lg bg-surface border border-border flex items-center justify-center overflow-hidden shrink-0">
             {isImage && previewUrl ? (
               <img src={previewUrl} alt="" className="w-full h-full object-cover" />
@@ -385,9 +381,9 @@ const ChatInput = ({ onSend, onSendMedia, disabled, onTypingStart, onTypingStop,
         </div>
       )}
 
-      <div className="flex items-end gap-1.5 p-2 sm:p-3">
+      <div className="flex items-center gap-2 px-4 py-3">
         {isRecording ? (
-          <div className="flex-1 flex items-center gap-3 bg-surface-muted rounded-xl px-4 py-2.5 border border-border">
+          <div className="flex flex-1 items-center gap-3 rounded-2xl border border-border bg-surface-muted px-4 py-2.5">
             <div className="flex items-center gap-2">
               <span className={`w-2.5 h-2.5 bg-red-500 rounded-full ${isRecordingPaused ? '' : 'animate-pulse'}`} />
               <span className="text-sm text-red-400 font-medium tabular-nums">{formatDuration(recordingDuration)}</span>
@@ -412,7 +408,7 @@ const ChatInput = ({ onSend, onSendMedia, disabled, onTypingStart, onTypingStop,
             </button>
           </div>
         ) : recordedAudio ? (
-          <div className="flex-1 flex items-center gap-3 bg-surface-muted rounded-xl px-4 py-2.5 border border-border">
+          <div className="flex flex-1 items-center gap-3 rounded-2xl border border-border bg-surface-muted px-4 py-2.5">
             <button
               type="button"
               onClick={toggleAudioPreview}
@@ -470,9 +466,9 @@ const ChatInput = ({ onSend, onSendMedia, disabled, onTypingStart, onTypingStop,
               <button
                 type="button"
                 onClick={() => setShowEmojiPicker((currentValue) => !currentValue)}
-                className="icon-btn h-10 w-10 shrink-0"
+                className="icon-btn h-8 w-8 shrink-0 rounded-xl"
               >
-                <Smile size={22} />
+                <Smile size={18} />
               </button>
               {showEmojiPicker && (
                 <div className="absolute bottom-full left-0 z-30 mb-2 shadow-soft">
@@ -486,8 +482,8 @@ const ChatInput = ({ onSend, onSendMedia, disabled, onTypingStart, onTypingStop,
                 </div>
               )}
             </div>
-            <button type="button" onClick={() => fileInputRef.current?.click()} className="icon-btn h-10 w-10 shrink-0">
-              <Paperclip size={22} />
+            <button type="button" onClick={() => fileInputRef.current?.click()} className="icon-btn h-8 w-8 shrink-0 rounded-xl">
+              <Paperclip size={18} />
             </button>
             <div className="flex-1 relative">
               <textarea
@@ -498,7 +494,7 @@ const ChatInput = ({ onSend, onSendMedia, disabled, onTypingStart, onTypingStop,
                 onBlur={handleBlur}
                 placeholder={selectedFile ? "Add a caption..." : "Type a message"}
                 rows={1}
-                className="w-full bg-surface text-text-primary placeholder:text-text-tertiary border border-border rounded-2xl px-3 py-2.5 resize-none focus:outline-none focus:border-brand-accent focus:ring-4 focus:ring-brand-accent/15 text-sm max-h-[120px] transition-all duration-150 scrollbar-none"
+                className="scrollbar-none max-h-[120px] min-h-10 w-full resize-none rounded-2xl border border-border/80 bg-surface/95 px-4 py-2.5 text-sm text-text-primary transition-all duration-200 placeholder:text-text-tertiary focus:border-brand-accent focus:bg-surface focus:outline-none focus:ring-4 focus:ring-brand-accent/15 focus:shadow-soft"
                 style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
                 disabled={disabled || isUploading}
               />
@@ -507,7 +503,7 @@ const ChatInput = ({ onSend, onSendMedia, disabled, onTypingStart, onTypingStop,
               <button
                 type="submit"
                 disabled={disabled || isUploading}
-                className="p-2.5 bg-brand text-white rounded-xl hover:bg-brand-light transition-colors disabled:opacity-40 shrink-0"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-colors hover:bg-brand-light disabled:opacity-40"
               >
                 <Send size={18} />
               </button>
@@ -516,17 +512,17 @@ const ChatInput = ({ onSend, onSendMedia, disabled, onTypingStart, onTypingStop,
                 type="button"
                 onClick={startRecording}
                 disabled={disabled || isUploading}
-                className="icon-btn h-10 w-10 disabled:opacity-40 shrink-0"
+                className="icon-btn h-8 w-8 shrink-0 rounded-xl disabled:opacity-40"
               >
-                <Mic size={22} />
+                <Mic size={18} />
               </button>
             ) : (
               <button
                 type="button"
                 disabled
-                className="icon-btn h-10 w-10 disabled:opacity-40 shrink-0"
+                className="icon-btn h-8 w-8 shrink-0 rounded-xl disabled:opacity-40"
               >
-                <Mic size={22} />
+                <Mic size={18} />
               </button>
             )}
           </>
@@ -539,7 +535,8 @@ const ChatInput = ({ onSend, onSendMedia, disabled, onTypingStart, onTypingStop,
           onChange={handleFileSelect}
         />
       </div>
-    </form>
+    </div>
+  </form>
   );
 };
 

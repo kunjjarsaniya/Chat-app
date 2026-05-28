@@ -3,14 +3,14 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { axiosInstance } from '../lib/axios';
 import { useFollowStore } from '../store/useFollowStore';
 import { useChatStore } from '../store/useChatStore';
-import { ArrowLeft, User, Calendar, Loader2, MessageCircle, Clock, X, UserPlus, UserCheck } from 'lucide-react';
+import { ArrowLeft, User, Calendar, Loader2, MessageCircle, X, UserPlus, UserCheck, ShieldBan, ShieldOff } from 'lucide-react';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 
 const UserProfile = () => {
   const { username } = useParams();
   const navigate = useNavigate();
-  const { followStatus, sendFollowRequest, cancelFollowRequest, unfollowUser, getFollowStatus } = useFollowStore();
+  const { followStatus, sendFollowRequest, cancelFollowRequest, unfollowUser, getFollowStatus, unblockUser, acceptFollowRequest, declineFollowRequest, followRequests, getPendingRequests } = useFollowStore();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -24,6 +24,7 @@ const UserProfile = () => {
         const res = await axiosInstance.get(`/users/${username}`);
         setUser(res.data);
         getFollowStatus(res.data._id);
+        getPendingRequests();
       } catch (error) {
         if (error.response?.status === 404) {
           setNotFound(true);
@@ -35,7 +36,7 @@ const UserProfile = () => {
       }
     };
     if (username) fetchUser();
-  }, [username]);
+  }, [username, getPendingRequests, getFollowStatus]);
 
   const formatLastSeen = (date) => {
     if (!date) return 'Unknown';
@@ -68,8 +69,10 @@ const UserProfile = () => {
     try {
       const conversation = await getOrCreateConversation(user._id);
       navigate(`/chat/${conversation._id}`);
-    } catch {
-      // Store handles conversation errors with toast feedback.
+    } catch (error) {
+      if (!error?.response?.data?.message) {
+        toast.error('Failed to start conversation');
+      }
     } finally {
       setMessageLoading(false);
     }
@@ -91,6 +94,9 @@ const UserProfile = () => {
         case 'mutual':
           await unfollowUser(user._id);
           break;
+        case 'blocked':
+          await unblockUser(user._id);
+          break;
       }
       await getFollowStatus(user._id);
     } finally {
@@ -99,7 +105,7 @@ const UserProfile = () => {
   };
 
   const getActionButton = () => {
-    const baseClass = "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-medium transition-all";
+  const baseClass = "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-2xl text-sm font-semibold transition-all";
 
     switch (status) {
       case 'none':
@@ -116,13 +122,41 @@ const UserProfile = () => {
             Cancel Request
           </button>
         );
-      case 'pending-received':
+      case 'pending-received': {
+        const pendingReq = followRequests.find(r => r.user?._id === user._id);
         return (
-          <button disabled className={`${baseClass} bg-surface-muted text-text-tertiary cursor-not-allowed`}>
-            <Clock size={16} />
-            Pending
-          </button>
+          <div className="flex gap-2 flex-1">
+            <button
+              onClick={async () => {
+                if (!pendingReq) return;
+                setActionLoading(true);
+                await acceptFollowRequest(pendingReq._id);
+                await getFollowStatus(user._id);
+                setActionLoading(false);
+              }}
+              disabled={actionLoading}
+              className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-2xl text-sm font-semibold transition-all bg-brand hover:bg-brand-light text-white"
+            >
+              {actionLoading ? <Loader2 size={16} className="animate-spin" /> : <UserCheck size={16} />}
+              Accept
+            </button>
+            <button
+              onClick={async () => {
+                if (!pendingReq) return;
+                setActionLoading(true);
+                await declineFollowRequest(pendingReq._id);
+                await getFollowStatus(user._id);
+                setActionLoading(false);
+              }}
+              disabled={actionLoading}
+              className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-2xl text-sm font-semibold transition-all border border-border text-text-secondary hover:bg-surface-muted"
+            >
+              {actionLoading ? <Loader2 size={16} className="animate-spin" /> : <X size={16} />}
+              Decline
+            </button>
+          </div>
         );
+      }
       case 'following':
         return (
           <button onClick={handleFollowAction} disabled={actionLoading} className={`${baseClass} group border border-border text-text-secondary hover:border-text-danger/50 hover:text-text-danger hover:bg-red-50`}>
@@ -145,6 +179,20 @@ const UserProfile = () => {
             {actionLoading ? <Loader2 size={16} className="animate-spin" /> : null}
             <span className="group-hover:hidden"><UserCheck size={16} /> Follows You</span>
             <span className="hidden group-hover:inline"><X size={16} /> Unfollow</span>
+          </button>
+        );
+      case 'blocked':
+        return (
+          <button onClick={handleFollowAction} disabled={actionLoading} className={`${baseClass} bg-text-danger/10 text-text-danger border border-text-danger/30 hover:bg-text-danger/20`}>
+            {actionLoading ? <Loader2 size={16} className="animate-spin" /> : <ShieldOff size={16} />}
+            Unblock
+          </button>
+        );
+      case 'blocked-you':
+        return (
+          <button disabled className={`${baseClass} bg-surface-muted text-text-tertiary cursor-not-allowed`}>
+            <ShieldBan size={16} />
+            Blocked You
           </button>
         );
       default:
@@ -177,7 +225,7 @@ const UserProfile = () => {
         </header>
         <main className="flex-1 flex items-center justify-center p-4">
           <div className="text-center max-w-sm">
-            <div className="w-16 h-16 bg-surface-muted rounded-xl flex items-center justify-center mx-auto mb-4">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-surface-muted">
               <User size={28} className="text-text-secondary" />
             </div>
             <h2 className="text-xl font-semibold mb-2">User not found</h2>
@@ -205,7 +253,7 @@ const UserProfile = () => {
         <div className="content-wrap max-w-lg">
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16 }} className="space-y-6">
             <div className="flex flex-col items-center">
-              <div className="w-28 h-28 rounded-xl overflow-hidden border-4 border-border">
+              <div className="h-28 w-28 overflow-hidden rounded-2xl border-4 border-border">
                 {user.avatarUrl ? (
                   <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
                 ) : (

@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
 
 const FollowRequestCard = ({ request }) => {
   const navigate = useNavigate();
-  const { acceptFollowRequest, declineFollowRequest } = useFollowStore();
+  const { acceptFollowRequest, declineFollowRequest, getFollowStatus } = useFollowStore();
   const [loadingAccept, setLoadingAccept] = useState(false);
   const [loadingDecline, setLoadingDecline] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -18,6 +18,7 @@ const FollowRequestCard = ({ request }) => {
     try {
       await acceptFollowRequest(request._id);
       setDismissed(true);
+      if (user) getFollowStatus(user._id);
     } finally {
       setLoadingAccept(false);
     }
@@ -28,6 +29,7 @@ const FollowRequestCard = ({ request }) => {
     try {
       await declineFollowRequest(request._id);
       setDismissed(true);
+      if (user) getFollowStatus(user._id);
     } finally {
       setLoadingDecline(false);
     }
@@ -53,7 +55,7 @@ const FollowRequestCard = ({ request }) => {
       transition={{ duration: 0.14 }}
       className="soft-card flex items-center gap-3 p-4"
     >
-      <button onClick={() => navigate(`/user/${user.username}`)} className="w-10 h-10 rounded-xl overflow-hidden border border-border shrink-0 bg-surface-muted">
+      <button onClick={() => navigate(`/user/${user.username}`)} className="avatar-frame h-10 w-10 shrink-0">
         {user.avatarUrl ? (
           <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
         ) : (

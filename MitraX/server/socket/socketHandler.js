@@ -9,9 +9,18 @@ let io = null;
 const onlineUsers = new Map(); // userId → Set<socketId>
 
 export const initializeSocket = (server) => {
+  const allowedOrigins = [
+    process.env.CLIENT_URL,
+    'http://localhost:5173',
+    'http://localhost:5174',
+  ].filter(Boolean);
+
   io = new Server(server, {
     cors: {
-      origin: [process.env.CLIENT_URL, 'http://localhost:5173', 'http://localhost:5174'],
+      origin: (origin, cb) => {
+        if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+        cb(null, true);
+      },
       credentials: true
     }
   });
@@ -118,36 +127,7 @@ export const initializeSocket = (server) => {
       }
     });
 
-    socket.on('follow:request-sent', (data) => {
-      const userSockets = onlineUsers.get(data.targetUserId);
-      if (userSockets) {
-        userSockets.forEach(sid => io.to(sid).emit('follow:request-sent', {
-          fromUserId: userId,
-          fromUsername: socket.user.username,
-          fromName: socket.user.name,
-          fromAvatarUrl: socket.user.avatarUrl
-        }));
-      }
-    });
 
-    socket.on('follow:accepted', (data) => {
-      const userSockets = onlineUsers.get(data.targetUserId);
-      if (userSockets) {
-        userSockets.forEach(sid => io.to(sid).emit('follow:accepted', {
-          byUserId: userId,
-          byUsername: socket.user.username
-        }));
-      }
-    });
-
-    socket.on('follow:declined', (data) => {
-      const userSockets = onlineUsers.get(data.targetUserId);
-      if (userSockets) {
-        userSockets.forEach(sid => io.to(sid).emit('follow:declined', {
-          byUserId: userId
-        }));
-      }
-    });
   });
 
   return io;

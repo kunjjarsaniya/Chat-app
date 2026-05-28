@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFollowStore } from '../store/useFollowStore';
 import { axiosInstance } from '../lib/axios';
-import { Bell, Loader2, Inbox, User, UserPlus, Check, ChevronRight } from 'lucide-react';
+import { Bell, Loader2, Inbox, User, UserPlus, Check, ChevronRight, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import FollowRequestCard from '../components/follow/FollowRequestCard';
 
-const NotificationItem = ({ notification }) => {
+const NotificationItem = ({ notification, onDelete }) => {
   const navigate = useNavigate();
   const user = notification.fromUserId;
   if (!user) return null;
@@ -44,7 +44,7 @@ const NotificationItem = ({ notification }) => {
       initial={{ opacity: 0, y: 5 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.14 }}
-      className={`list-row flex items-center gap-3 p-3 cursor-pointer ${notification.read ? 'opacity-75' : 'bg-brand-soft/45'}`}
+      className={`list-row group flex items-center gap-3 p-3 cursor-pointer ${notification.read ? 'opacity-75' : 'bg-brand-soft/45'}`}
       onClick={() => navigate(`/user/${user.username}`)}
     >
       <div className="w-10 h-10 rounded-xl overflow-hidden border border-border shrink-0 bg-surface-muted">
@@ -65,6 +65,12 @@ const NotificationItem = ({ notification }) => {
         </div>
       </div>
       <ChevronRight size={16} className="text-text-tertiary shrink-0" />
+      <button
+        onClick={(e) => { e.stopPropagation(); onDelete?.(notification._id); }}
+        className="icon-btn h-7 w-7 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-surface-muted"
+      >
+        <X size={14} />
+      </button>
     </motion.div>
   );
 };
@@ -92,6 +98,26 @@ const Notifications = () => {
 
   const allEmpty = !loading && notifications.length === 0 && followRequests.length === 0;
 
+  const deleteNotification = async (id) => {
+    const prev = notifications;
+    setNotifications(prev => prev.filter(n => n._id !== id));
+    try {
+      await axiosInstance.delete(`/notifications/${id}`);
+    } catch {
+      setNotifications(prev);
+    }
+  };
+
+  const clearNotifications = async () => {
+    const prev = notifications;
+    setNotifications([]);
+    try {
+      await axiosInstance.delete('/notifications/clear');
+    } catch {
+      setNotifications(prev);
+    }
+  };
+
   return (
     <div className="app-page">
       <header className="app-header gap-3">
@@ -101,10 +127,10 @@ const Notifications = () => {
 
       <main className="flex-1 overflow-y-auto">
         <div className="content-wrap max-w-3xl space-y-5">
-          <section className="glass-panel rounded-[28px] px-5 py-5 sm:px-6">
+          <section className="glass-panel rounded-2xl px-5 py-5 sm:px-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-xs font-medium uppercase tracking-[0.16em] text-text-tertiary">Inbox</p>
+                <p className="section-kicker">Inbox</p>
                 <h2 className="mt-1 text-2xl font-semibold text-text-primary">Follow requests and activity updates in one place.</h2>
               </div>
               <div className="flex gap-3 text-sm">
@@ -124,7 +150,7 @@ const Notifications = () => {
             <div className="soft-card flex justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-brand-accent" /></div>
           ) : allEmpty ? (
             <div className="flex items-center justify-center h-full min-h-[60vh]">
-              <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.16 }} className="soft-card text-center max-w-md p-8">
+              <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.16 }} className="empty-state max-w-md p-8">
                 <div className="w-16 h-16 bg-surface-muted rounded-2xl flex items-center justify-center mx-auto mb-4">
                   <Inbox size={28} className="text-text-tertiary" />
                 </div>
@@ -155,12 +181,14 @@ const Notifications = () => {
                   {followRequests.length > 0 && <div className="border-t border-border/70 pt-4" />}
                   <div className="flex items-center justify-between">
                     <h2 className="text-sm font-medium text-text-primary">Recent Activity</h2>
-                    <span className="text-xs text-text-tertiary">Newest first</span>
+                    <button onClick={clearNotifications} className="text-xs text-text-tertiary hover:text-text-danger transition-colors">
+                      Clear All
+                    </button>
                   </div>
                   <div className="soft-card p-2 sm:p-3">
                     <div className="space-y-2">
                       {notifications.map((n) => (
-                        <NotificationItem key={n._id} notification={n} />
+                        <NotificationItem key={n._id} notification={n} onDelete={deleteNotification} />
                       ))}
                     </div>
                   </div>

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { useState } from 'react'
-import { render, screen, within, cleanup, act } from '@testing-library/react'
+import { render, screen, cleanup, act } from '@testing-library/react'
 import MessageBubble from '../components/chat/MessageBubble'
 
 // Mock the store

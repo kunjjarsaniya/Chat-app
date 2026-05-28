@@ -48,7 +48,7 @@ const ForwardDialog = ({ messages, onClose }) => {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+        className="modal-backdrop items-center justify-center"
         onClick={onClose}
       >
         <motion.div
@@ -56,7 +56,7 @@ const ForwardDialog = ({ messages, onClose }) => {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
           transition={{ duration: 0.2 }}
-          className="bg-surface border border-border rounded-2xl shadow-2xl w-full max-w-md overflow-hidden"
+          className="modal-panel max-w-md"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
@@ -90,7 +90,7 @@ const ForwardDialog = ({ messages, onClose }) => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search conversations..."
-                className="w-full pl-9 pr-3 py-2 bg-surface-muted rounded-lg text-sm text-text-primary placeholder:text-text-tertiary border border-border focus:outline-none focus:ring-1 focus:ring-brand"
+                className="input-field py-2 pl-9 pr-3"
                 autoFocus
               />
             </div>

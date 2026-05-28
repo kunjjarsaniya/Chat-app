@@ -11,7 +11,7 @@ const ConversationsSkeleton = ({ isCollapsed }) => {
       {[...Array(6)].map((_, i) => (
         <div
           key={i}
-          className={`flex items-center gap-3 p-3 py-2.5 w-full rounded-xl border border-transparent bg-surface/5 animate-pulse ${
+          className={`flex items-center gap-3 p-3 py-2.5 w-full rounded-xl border border-transparent bg-surface-muted/30 animate-pulse ${
             isCollapsed ? 'justify-center px-1' : ''
           }`}
         >
@@ -93,14 +93,14 @@ const ConversationsSidebar = ({ className = '' }) => {
 
   return (
     <div
-      className={`h-full flex flex-col shrink-0 select-none border-r border-border/85 bg-surface/45 backdrop-blur-xl transition-all duration-300 ${
-        isSidebarCollapsed ? 'w-20' : 'w-full md:w-80 lg:w-[30%] xl:w-[25%]'
+      className={`flex h-full shrink-0 select-none flex-col border-r border-border/80 bg-background-primary transition-all duration-300 ${
+        isSidebarCollapsed ? 'w-16' : 'w-full md:w-80 lg:w-[304px] xl:w-[320px]'
       } ${className}`}
     >
       {isSidebarCollapsed ? (
         // Collapsed View
         <>
-          <header className="h-16 border-b border-border/80 flex flex-col items-center justify-center shrink-0 bg-surface/90 w-full">
+          <header className="flex h-16 w-full shrink-0 flex-col items-center justify-center border-b border-border/70 bg-background-primary">
             <button
               onClick={toggleSidebarCollapsed}
               className="icon-btn h-9 w-9 cursor-pointer flex items-center justify-center hover:bg-surface-muted rounded-xl"
@@ -110,7 +110,7 @@ const ConversationsSidebar = ({ className = '' }) => {
             </button>
           </header>
 
-          <div className="flex-1 overflow-y-auto p-2 py-4 space-y-3 scrollbar-none flex flex-col items-center">
+          <div className="scrollbar-none flex flex-1 flex-col items-center space-y-2 overflow-y-auto p-1.5 py-3">
             {isConversationsLoading ? (
               <ConversationsSkeleton isCollapsed={true} />
             ) : filteredConversations.length > 0 ? (
@@ -127,63 +127,44 @@ const ConversationsSidebar = ({ className = '' }) => {
             )}
           </div>
 
-          <div className="p-3 border-t border-border/60 flex flex-col items-center bg-surface/30">
-            <button
-              onClick={logout}
-              className="icon-btn h-9 w-9 hover:text-text-danger cursor-pointer flex items-center justify-center"
-              title="Logout"
-            >
-              <LogOut size={16} />
-            </button>
-          </div>
+          {/* Collapsed bottom border spacer */}
+          <div className="border-t border-border/40 my-1 w-2/3 mx-auto" />
         </>
       ) : (
         // Expanded View
         <>
-          <header className="h-16 border-b border-border/80 flex items-center justify-between px-4 shrink-0 bg-surface/90">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 bg-brand rounded-xl flex items-center justify-center text-sm font-bold text-white shadow-card shadow-brand/15">
-                MX
-              </div>
-              <div>
-                <h1 className="text-sm font-semibold tracking-tight text-text-primary">Chats</h1>
-                <p className="text-[10px] text-text-tertiary">Direct messages</p>
-              </div>
+          <header className="flex h-16 shrink-0 items-center justify-between border-b border-border/70 bg-background-primary px-4">
+            <div>
+              <h1 className="text-base font-bold text-text-primary">Chats</h1>
+              <p className="text-[10px] font-semibold text-text-tertiary">Direct messages</p>
             </div>
 
             <div className="flex items-center gap-1">
               <button
                 onClick={toggleSidebarCollapsed}
-                className="icon-btn h-9 w-9 cursor-pointer flex items-center justify-center hover:bg-surface-muted rounded-xl hidden md:flex"
+                className="icon-btn h-9 w-9 cursor-pointer flex items-center justify-center hover:bg-surface-muted rounded-xl hidden md:flex text-text-secondary hover:text-text-primary"
                 title="Collapse sidebar"
               >
                 <ChevronLeft size={18} />
-              </button>
-              <button
-                onClick={logout}
-                className="icon-btn h-9 w-9 hover:text-text-danger cursor-pointer flex items-center justify-center"
-                title="Logout"
-              >
-                <LogOut size={16} />
               </button>
             </div>
           </header>
 
           {/* Search filter box */}
-          <div className="p-3 border-b border-border/60 bg-surface/30">
+          <div className="border-b border-border/60 bg-background-primary p-3">
             <div className="relative flex items-center">
-              <Search size={14} className="absolute left-3 text-text-tertiary" />
+              <Search size={14} className="absolute left-3 text-text-tertiary animate-pulse" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search conversations..."
-                className="w-full pl-9 pr-4 py-2 bg-surface border border-border/70 rounded-xl text-xs text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/15 transition-all"
+                className="w-full rounded-2xl border border-border/80 bg-surface/90 py-2 pl-9 pr-4 text-xs text-text-primary transition-all duration-200 placeholder:text-text-tertiary focus:border-brand-accent focus:bg-surface focus:outline-none focus:ring-4 focus:ring-brand-accent/10 focus:shadow-soft"
               />
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2 space-y-1 scrollbar-none">
+          <div className="scrollbar-none flex-1 space-y-1 overflow-y-auto p-2">
             {isConversationsLoading ? (
               <ConversationsSkeleton isCollapsed={false} />
             ) : filteredConversations.length > 0 ? (
@@ -200,8 +181,8 @@ const ConversationsSidebar = ({ className = '' }) => {
                 No chats match "{searchQuery}"
               </div>
             ) : (
-              <div className="text-center py-12 px-4">
-                <div className="w-12 h-12 bg-brand-soft text-brand rounded-xl flex items-center justify-center mx-auto mb-3 shadow-sm">
+              <div className="px-4 py-12 text-center">
+                <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-soft text-brand shadow-sm">
                   <MessageCircle size={22} />
                 </div>
                 <h2 className="text-sm font-semibold mb-1 text-text-primary">No conversations yet</h2>

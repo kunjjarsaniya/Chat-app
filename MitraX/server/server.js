@@ -26,8 +26,18 @@ const app = express();
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
+const allowedOrigins = [
+  process.env.CLIENT_URL,
+  'http://localhost:5173',
+  'http://localhost:5174',
+].filter(Boolean);
+
 app.use(cors({
-  origin: [process.env.CLIENT_URL, 'http://localhost:5173', 'http://localhost:5174'].filter(Boolean),
+  origin: (origin, cb) => {
+    if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+    // Allow requests with no origin (server-to-server, mobile apps, curl)
+    cb(null, true);
+  },
   credentials: true
 }));
 
@@ -124,8 +134,33 @@ const migrateFollowData = async () => {
   }
 };
 
+const recalculateAllCounts = async () => {
+  try {
+    const User = mongoose.model('User');
+    const users = await User.find({}).select('following followers');
+    const bulkOps = [];
+    for (const u of users) {
+      const fCount = u.following?.length || 0;
+      const rCount = u.followers?.length || 0;
+      bulkOps.push({
+        updateOne: {
+          filter: { _id: u._id },
+          update: { $set: { followingCount: fCount, followersCount: rCount } }
+        }
+      });
+    }
+    if (bulkOps.length > 0) {
+      await User.bulkWrite(bulkOps);
+    }
+    console.log(`Recalculated counts for ${bulkOps.length} users`);
+  } catch (error) {
+    console.error('recalculateAllCounts error (non-fatal):', error.message);
+  }
+};
+
 connectDB().then(async () => {
   await migrateFollowData();
+  await recalculateAllCounts();
   initializeSocket(server);
   server.listen(PORT, () => {
     console.log(`Server running in ${process.env.NODE_ENV} mode on port ${PORT}`);

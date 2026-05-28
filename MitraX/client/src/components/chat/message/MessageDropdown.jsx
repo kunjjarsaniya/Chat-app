@@ -139,7 +139,7 @@ const MessageDropdown = ({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: -4 }}
         transition={{ duration: 0.12 }}
-        className="bg-surface/95 backdrop-blur-md border border-border/80 rounded-2xl shadow-xl py-1.5 overflow-hidden"
+        className="menu-panel overflow-hidden py-1.5"
       >
         {menuItems.map((item, index) => (
           <button

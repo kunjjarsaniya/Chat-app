@@ -66,7 +66,7 @@ const ReactionPicker = ({ triggerRect, onReact, onClose, currentUserReaction }) 
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.85, y: 8 }}
             transition={{ duration: 0.12 }}
-            className="bg-surface border border-border rounded-2xl shadow-2xl p-1.5 flex items-center gap-0.5"
+            className="flex items-center gap-0.5 rounded-2xl border border-border bg-surface p-1.5 shadow-2xl"
           >
             {QUICK_EMOJIS.map(emoji => (
               <button
@@ -94,7 +94,7 @@ const ReactionPicker = ({ triggerRect, onReact, onClose, currentUserReaction }) 
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 8 }}
             transition={{ duration: 0.12 }}
-            className="bg-surface border border-border rounded-2xl shadow-2xl overflow-hidden"
+            className="overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
           >
             <div className="flex items-center justify-between px-3 py-2 border-b border-border">
               <span className="text-xs font-semibold text-text-primary">Pick an emoji</span>

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Check, CheckCheck, Forward, XCircle, SmilePlus, Reply, ChevronDown } from 'lucide-react';
 
@@ -22,7 +22,7 @@ const highlightText = (text, highlight) => {
   if (!highlight || !highlight.trim()) {
     return text;
   }
-  const parts = text.split(new RegExp(`(${highlight.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi'));
+  const parts = text.split(new RegExp(`(${highlight.replace(/[-\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi'));
   return parts.map((part, index) =>
     part.toLowerCase() === highlight.toLowerCase() ? (
       <mark key={index} className="bg-brand-accent/30 text-brand-dark px-0.5 rounded-sm font-semibold">{part}</mark>
@@ -33,8 +33,8 @@ const highlightText = (text, highlight) => {
 };
 
 const MessageBubble = ({
-  message, isOwn, showTimestamp, isFirstInGroup, isLastInGroup,
-  onReply, onReact, onDelete, onDeleteEveryone, onForward, onEdit, onScrollToMessage,
+  message, isOwn, isFirstInGroup,
+  onReply, onReact, onDelete, onDeleteEveryone, onForward, onScrollToMessage,
   isSelectionMode, isSelected, onSelect, onEnterSelectionMode, onLoad, searchQuery
 }) => {
   const currentUserId = useAuthStore((s) => s.authUser?._id);
@@ -110,8 +110,8 @@ const MessageBubble = ({
   const hasReactions = groupedReactions.length > 0;
 
   const bubbleRadius = isOwn
-    ? `${isFirstInGroup ? 'rounded-2xl rounded-tr-[4px]' : 'rounded-2xl'}`
-    : `${isFirstInGroup ? 'rounded-2xl rounded-tl-[4px]' : 'rounded-2xl'}`;
+    ? `${isFirstInGroup ? 'rounded-2xl rounded-tr-none' : 'rounded-2xl'}`
+    : `${isFirstInGroup ? 'rounded-2xl rounded-tl-none' : 'rounded-2xl'}`;
 
   if (message.deletedForEveryone) {
     return (
@@ -138,12 +138,12 @@ const MessageBubble = ({
 
   return (
     <>
-      <div className="relative overflow-hidden group">
+      <div className="relative group">
         <div
           onTouchEnd={onTouchEnd}
           onTouchMove={onTouchEnd}
           onClick={() => isSelectionMode && onSelect?.(message._id)}
-          className={`flex ${isOwn ? 'justify-end' : 'justify-start'} px-3 py-0.5 relative ${isSelected ? 'bg-brand/5' : ''}`}
+          className={`flex ${isOwn ? 'justify-end' : 'justify-start'} relative px-3 py-[2px] ${isSelected ? 'bg-brand/5' : ''}`}
         >
           <div className="relative flex items-center w-full" style={{ justifyContent: isOwn ? 'flex-end' : 'flex-start' }}>
             {isSelectionMode && (
@@ -162,7 +162,7 @@ const MessageBubble = ({
               </label>
             )}
 
-            <div className={`flex items-center gap-1 group/bubble max-w-[78%] md:max-w-[50%] ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
+            <div className={`group/bubble flex max-w-[82%] items-center gap-1 md:max-w-[56%] xl:max-w-[48%] ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
               <div className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} flex-1 min-w-0`}>
                 {(message.isForwarded || message.forwardedFrom) && (
                   <p className={`text-[11px] font-semibold text-brand/80 mb-0.5 flex items-center gap-1 italic ${isOwn ? 'mr-2' : 'ml-2'}`}>
@@ -175,7 +175,7 @@ const MessageBubble = ({
                   onTouchStart={onTouchStart}
                   onTouchEnd={onTouchEnd}
                   onTouchMove={onTouchEnd}
-                  className={`relative text-sm leading-relaxed overflow-visible w-fit max-w-full ${isOwn ? 'bg-brand text-white shadow-sm' : 'bg-surface text-text-primary border border-border/60 shadow-sm'} ${bubbleRadius} ${hasMedia ? '' : 'px-3 pt-1.5 pb-2'}`}
+                  className={`relative w-fit max-w-full overflow-visible text-sm leading-relaxed ${isOwn ? 'bg-brand text-white shadow-sm' : 'border border-border/70 bg-surface text-text-primary shadow-sm'} ${bubbleRadius} ${hasMedia ? '' : 'px-3 py-1.5'}`}
                   style={{ wordBreak: 'break-word' }}
                 >
                   {!isSelectionMode && (
@@ -186,10 +186,10 @@ const MessageBubble = ({
                         setDropdownTriggerRect(rect);
                         setShowDropdown(true);
                       }}
-                      className={`absolute top-1.5 right-1.5 p-1 rounded-md transition-all duration-200 opacity-0 group-hover:opacity-100 shadow-sm cursor-pointer z-10 ${
+                      className={`absolute top-1 right-1.5 p-1 rounded-full transition-all duration-150 opacity-0 group-hover/bubble:opacity-100 cursor-pointer z-10 ${
                         isOwn 
-                          ? 'bg-brand/90 hover:bg-brand-light text-white/80 hover:text-white' 
-                          : 'bg-surface/90 hover:bg-surface-muted text-text-secondary hover:text-text-primary border border-border/50'
+                          ? 'text-white/70 hover:text-white hover:bg-white/10' 
+                          : 'text-text-secondary hover:text-text-primary hover:bg-black/5'
                       }`}
                       title="More"
                     >
@@ -198,9 +198,16 @@ const MessageBubble = ({
                   )}
 
                   {isFirstInGroup && (
-                    <div className={`absolute top-0 w-3 h-3 ${isOwn ? '-right-1.5' : '-left-1.5'} z-10 pointer-events-none`}>
-                      <svg viewBox="0 0 12 12" className={`w-full h-full ${isOwn ? 'text-brand' : 'text-surface'}`} fill="currentColor">
-                        <path d={isOwn ? 'M0 0 C 4 0, 8 2, 12 12 L 12 0 Z' : 'M12 0 C 8 0, 4 2, 0 12 L 0 0 Z'} />
+                    <div className={`absolute top-0 w-3 h-3 ${isOwn ? 'left-[calc(100%-1px)]' : 'right-[calc(100%-1px)]'} z-10 pointer-events-none`}>
+                      <svg viewBox="0 0 12 12" className="w-full h-full" fill="none">
+                        {isOwn ? (
+                          <path d="M 0 0 L 12 0 C 8 3, 4 7, 0 12 Z" className="text-brand" fill="currentColor" />
+                        ) : (
+                          <>
+                            <path d="M 12 0 L 0 0 C 4 3, 8 7, 12 12 Z" className="text-surface" fill="currentColor" />
+                            <path d="M 12 0 L 0 0 C 4 3, 8 7, 12 12" stroke="currentColor" strokeWidth="1" className="text-border/70" />
+                          </>
+                        )}
                       </svg>
                     </div>
                   )}
@@ -216,7 +223,7 @@ const MessageBubble = ({
                       </div>
                     )}
 
-                    {hasMedia && <MessageMedia message={message} isOwn={isOwn} onLoad={onLoad} />}
+                    {hasMedia && <MessageMedia message={message} isOwn={isOwn} onLoad={onLoad} statusIcon={statusIcon()} />}
 
                     {message.content && (
                       hasMedia ? (
@@ -224,27 +231,29 @@ const MessageBubble = ({
                           <span className="whitespace-pre-wrap text-[15px]">{highlightText(message.content, searchQuery)}</span>
                         </div>
                       ) : (
-                        <div className="relative break-words leading-relaxed text-[15px]">
+                        <span className="relative block break-words text-[14px] leading-6">
                           <span className="whitespace-pre-wrap inline">{highlightText(message.content, searchQuery)}</span>
                           <span className="inline-block w-[4.5rem] h-4 shrink-0 pointer-events-none align-bottom"></span>
-                        </div>
+                        </span>
                       )
                     )}
 
-                    <div className={`flex items-center gap-1 select-none ${hasMedia && !message.content ? 'absolute bottom-2 right-2 px-1.5 py-0.5 rounded-lg bg-black/30 backdrop-blur-md' : 'absolute bottom-0.5 right-1'}`}>
-                      {message.editedAt && (
-                        <span className={`text-[10px] italic pr-0.5 ${isOwn ? 'text-white/60' : 'text-text-tertiary'}`}>(edited)</span>
-                      )}
-                      <span className={`text-[10px] font-medium ${hasMedia && !message.content ? 'text-white/90' : isOwn ? 'text-white/70' : 'text-text-tertiary'}`}>
-                        {fmt(message.createdAt)}
-                      </span>
-                      {isOwn && <span className="inline-flex items-center">{statusIcon()}</span>}
-                    </div>
+                    {message.type !== 'audio' && message.type !== 'file' && (
+                      <div className={`flex items-center gap-1 select-none ${hasMedia && !message.content ? 'absolute bottom-2 right-2 rounded-lg bg-black/35 px-1.5 py-0.5 backdrop-blur-md' : 'absolute bottom-0.5 right-1'}`}>
+                        {message.editedAt && (
+                          <span className={`text-[10px] italic pr-0.5 ${isOwn ? 'text-white/60' : 'text-text-tertiary'}`}>(edited)</span>
+                        )}
+                        <span className={`text-[10px] font-medium ${hasMedia && !message.content ? 'text-white/90' : isOwn ? 'text-white/70' : 'text-text-tertiary'}`}>
+                          {fmt(message.createdAt)}
+                        </span>
+                        {isOwn && <span className="inline-flex items-center">{statusIcon()}</span>}
+                      </div>
+                    )}
                   </section>
                 </div>
 
                 {hasReactions && (
-                  <div className={`flex flex-wrap gap-1 -mt-2.5 z-10 ${isOwn ? 'justify-end pr-3' : 'justify-start pl-3'}`}>
+                  <div className={`z-10 -mt-2 flex flex-wrap gap-1 ${isOwn ? 'justify-end pr-3' : 'justify-start pl-3'}`}>
                     {groupedReactions.map((r, i) => {
                       const userHasThis = hasUserReactedWith(r.emoji);
                       return (
@@ -386,12 +395,12 @@ const MessageBubble = ({
 
       <AnimatePresence>
         {showDeleteConfirm && (
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="modal-backdrop items-center justify-center">
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-surface border border-border rounded-3xl p-6 shadow-2xl max-w-sm w-full"
+              className="modal-panel max-w-sm p-6"
             >
               <h3 className="text-base font-bold text-text-primary mb-2">Delete message?</h3>
               <p className="text-xs text-text-secondary mb-6 leading-relaxed">

@@ -16,7 +16,8 @@ const userSchema = new mongoose.Schema({
   resetPasswordExpires: { type: Date, default: null },
   lastUsernameChange: { type: Date, default: null },
   isOnline: { type: Boolean, default: false },
-  lastSeen: { type: Date, default: null }
+  lastSeen: { type: Date, default: null },
+  blockedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }]
 }, { timestamps: true });
 
 export default mongoose.model('User', userSchema);

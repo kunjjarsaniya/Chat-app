@@ -6,13 +6,27 @@ import { useFollowStore } from '../store/useFollowStore';
 import { ArrowLeft, Camera, Save, X, Loader2, Check, AlertCircle, Calendar, User, AtSign } from 'lucide-react';
 import { motion } from 'framer-motion';
 import FollowersList from '../components/follow/FollowersList';
+import BlockedList from '../components/follow/BlockedList';
 
 const Profile = () => {
   const navigate = useNavigate();
-  const { authUser, checkAuth } = useAuthStore();
+  const { authUser, checkAuth, deleteAccount } = useAuthStore();
   const { updateProfile, updatingProfile, checkUsername, isCheckingUsername, usernameAvailable, resetUsernameCheck } = useUserStore();
   const { followRequests, getPendingRequests } = useFollowStore();
   const [showFollowers, setShowFollowers] = useState(false);
+  const [showBlocked, setShowBlocked] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+
+  const handleDeleteAccountClick = async () => {
+    if (window.confirm("Are you sure you want to permanently delete your account? This action cannot be undone, and all your conversations, messages, relationship counts, and notifications will be deleted.")) {
+      setIsDeletingAccount(true);
+      const success = await deleteAccount();
+      setIsDeletingAccount(false);
+      if (success) {
+        navigate('/login');
+      }
+    }
+  };
 
   useEffect(() => {
     getPendingRequests();
@@ -30,7 +44,6 @@ const Profile = () => {
 
   useEffect(() => {
     if (authUser) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setName(authUser.name || '');
       setBio(authUser.bio || '');
       setUsername(authUser.username || '');
@@ -145,10 +158,10 @@ const Profile = () => {
       <main className="flex-1 overflow-y-auto">
         <div className="content-wrap max-w-4xl space-y-6">
           {!isEditing && (
-            <section className="glass-panel rounded-[30px] px-5 py-6 sm:px-6">
+            <section className="glass-panel rounded-2xl px-5 py-6 sm:px-6">
               <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="relative h-20 w-20 overflow-hidden rounded-2xl border border-border bg-surface-muted shadow-sm">
+                  <div className="avatar-frame relative h-20 w-20">
                     {authUser.avatarUrl ? (
                       <img src={authUser.avatarUrl} alt={authUser.name} className="h-full w-full object-cover" />
                     ) : (
@@ -158,7 +171,7 @@ const Profile = () => {
                     )}
                   </div>
                   <div>
-                    <p className="text-xs font-medium uppercase tracking-[0.16em] text-text-tertiary">Your account</p>
+                    <p className="section-kicker">Your account</p>
                     <h2 className="mt-1 text-2xl font-semibold text-text-primary">{authUser.name}</h2>
                     <p className="text-sm text-text-secondary">@{authUser.username}</p>
                   </div>
@@ -184,7 +197,7 @@ const Profile = () => {
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16 }} className="space-y-6">
             <div className="flex flex-col items-center">
               <div className="relative group">
-                <div className={`w-28 h-28 rounded-xl overflow-hidden border-4 ${isEditing ? 'border-brand-accent/50' : 'border-border'}`}>
+                <div className={`h-28 w-28 overflow-hidden rounded-2xl border-4 ${isEditing ? 'border-brand-accent/50' : 'border-border'}`}>
                   {avatarPreview ? (
                     <img src={avatarPreview} alt="Preview" className="w-full h-full object-cover" />
                   ) : authUser.avatarUrl ? (
@@ -197,7 +210,7 @@ const Profile = () => {
                 </div>
                 {isEditing && (
                   <>
-                    <button onClick={() => fileInputRef.current?.click()} className="absolute bottom-0 right-0 w-9 h-9 bg-brand text-white rounded-xl flex items-center justify-center shadow-lg hover:bg-brand-light transition-colors">
+                    <button onClick={() => fileInputRef.current?.click()} className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-2xl bg-brand text-white shadow-lg transition-colors hover:bg-brand-light">
                       <Camera size={16} />
                     </button>
                     <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleAvatarSelect} className="hidden" />
@@ -284,7 +297,7 @@ const Profile = () => {
                 </div>
               </div>
             ) : (
-              <div className="soft-card text-center space-y-5 p-6 sm:p-8">
+              <div className="soft-card space-y-5 p-6 text-center sm:p-8">
                 <div>
                   <h2 className="text-2xl font-bold text-text-primary">{authUser.name}</h2>
                   <p className="text-text-secondary">@{authUser.username}</p>
@@ -316,6 +329,24 @@ const Profile = () => {
                   <Calendar size={14} />
                   <span>Joined {formatMemberSince(authUser.createdAt)}</span>
                 </div>
+
+                <div className="border-t border-border/40 pt-5 mt-5 space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowBlocked(true)}
+                    className="w-full py-2.5 px-4 rounded-xl border border-border bg-surface-muted text-text-secondary hover:bg-surface-muted/80 font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    Blocked Users
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeleteAccountClick}
+                    disabled={isDeletingAccount}
+                    className="w-full py-2.5 px-4 rounded-xl border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700 font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    {isDeletingAccount ? 'Deleting...' : 'Delete Account'}
+                  </button>
+                </div>
               </div>
             )}
           </motion.div>
@@ -323,6 +354,7 @@ const Profile = () => {
       </main>
 
       <FollowersList isOpen={showFollowers} onClose={() => setShowFollowers(false)} />
+      <BlockedList isOpen={showBlocked} onClose={() => setShowBlocked(false)} />
     </div>
   );
 };

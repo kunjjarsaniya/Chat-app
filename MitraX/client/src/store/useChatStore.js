@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { axiosInstance } from '../lib/axios';
-import { getSocket } from '../lib/socket';
+import { connectSocket, getSocket } from '../lib/socket';
 import { useAuthStore } from './useAuthStore';
 import toast from 'react-hot-toast';
 
@@ -19,6 +19,7 @@ export const useChatStore = create((set, get) => ({
   typingUsers: {},
   editingMessage: null, // Currently editing message
   isSidebarCollapsed: false,
+  chatDisabled: false,
 
   toggleSidebarCollapsed: () => set(state => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
   setSidebarCollapsed: (collapsed) => set({ isSidebarCollapsed: collapsed }),
@@ -42,6 +43,12 @@ export const useChatStore = create((set, get) => ({
     try {
       const res = await axiosInstance.get('/conversations');
       set({ conversations: res.data });
+      const activeId = get().selectedConversation?._id;
+      if (activeId) {
+        const conv = res.data.find(c => c._id === activeId);
+        if (conv) set({ selectedConversation: conv });
+      }
+      get().joinConversationRooms();
     } catch {
       // Keep the list empty when conversations cannot load.
       set({ conversations: [] });
@@ -113,7 +120,11 @@ export const useChatStore = create((set, get) => ({
   },
 
   getMessages: async (conversationId, cursor) => {
-    set({ isMessagesLoading: true });
+    const conv = get().conversations.find(c => c._id === conversationId);
+    set({
+      isMessagesLoading: true,
+      selectedConversation: conv || { _id: conversationId }
+    });
     try {
       const params = cursor
         ? `?cursor=${cursor}&limit=30`
@@ -158,6 +169,12 @@ export const useChatStore = create((set, get) => ({
       // Add to dedup set so socket handler skips it
       set(state => {
         const newIds = state._addToProcessed(state._processedMessageIds, res.data._id);
+        if (state.messages.some(m => m._id === res.data._id)) {
+          return {
+            isSendingMessage: false,
+            _processedMessageIds: newIds,
+          };
+        }
         return {
           messages: [...state.messages, res.data],
           isSendingMessage: false,
@@ -339,6 +356,12 @@ export const useChatStore = create((set, get) => ({
       // Add to dedup set so socket handler skips it
       set(state => {
         const newIds = state._addToProcessed(state._processedMessageIds, res.data._id);
+        if (state.messages.some(m => m._id === res.data._id)) {
+          return {
+            isSendingMessage: false,
+            _processedMessageIds: newIds,
+          };
+        }
         return {
           messages: [...state.messages, res.data],
           isSendingMessage: false,
@@ -347,7 +370,12 @@ export const useChatStore = create((set, get) => ({
       });
       return res.data;
     } catch (error) {
-      set({ isSendingMessage: false });
+      const code = error.response?.data?.code;
+      if (code === 'CHAT_DISABLED') {
+        set({ isSendingMessage: false, chatDisabled: true });
+      } else {
+        set({ isSendingMessage: false });
+      }
       toast.error(error.response?.data?.message || 'Failed to send message');
       throw error;
     }
@@ -507,71 +535,196 @@ export const useChatStore = create((set, get) => ({
     return handlers;
   },
 
-  subscribeToMessages: (conversationId) => {
-    const socket = getSocket();
-    if (!socket) return;
-    const h = get()._getOrCreateHandlers(conversationId);
-    socket.on('message:new', h.onNewMessage);
-    socket.on('message:edited', h.onMessageEdited);
-    socket.on('message:read', h.onMessageRead);
-    socket.on('message:delivered', h.onMessageDelivered);
-    socket.on('message:reacted', h.onMessageReacted);
-    socket.on('message:deleted', h.onMessageDeleted);
-    socket.on('message:deleted-everyone', h.onMessageDeletedEveryone);
-    socket.on('conversation:updated', h.onConversationUpdated);
-  },
+  _isSocketInitialized: false,
 
-  unsubscribeFromMessages: (conversationId) => {
-    const socket = getSocket();
+  initializeSocketListeners: () => {
+    if (get()._isSocketInitialized) return;
+    const socket = connectSocket();
     if (!socket) return;
-    const h = get()._handlers[conversationId];
-    if (!h) return;
-    socket.off('message:new', h.onNewMessage);
-    socket.off('message:edited', h.onMessageEdited);
-    socket.off('message:read', h.onMessageRead);
-    socket.off('message:delivered', h.onMessageDelivered);
-    socket.off('message:reacted', h.onMessageReacted);
-    socket.off('message:deleted', h.onMessageDeleted);
-    socket.off('message:deleted-everyone', h.onMessageDeletedEveryone);
-    socket.off('conversation:updated', h.onConversationUpdated);
-    set(state => {
-      const newHandlers = { ...state._handlers };
-      delete newHandlers[conversationId];
-      return { _handlers: newHandlers };
+
+    // Handle connection / reconnection
+    const handleConnect = () => {
+      get().joinConversationRooms();
+    };
+    socket.on('connect', handleConnect);
+    if (socket.connected) {
+      handleConnect();
+    }
+
+    // Register all message/conversation listeners globally
+    socket.on('message:new', (message) => {
+      const processedIds = get()._processedMessageIds;
+      if (processedIds.has(message._id)) return;
+      const activeId = get().selectedConversation?._id;
+      if (message.conversationId === activeId) {
+        set(state => {
+          if (state.messages.some(m => m._id === message._id)) return state;
+          const newIds = state._addToProcessed(state._processedMessageIds, message._id);
+          return {
+            messages: [...state.messages, message],
+            _processedMessageIds: newIds,
+          };
+        });
+      }
+      set(state => {
+        const updated = state.conversations.map(c =>
+          c._id === message.conversationId
+            ? { ...c, lastMessage: message, lastMessageAt: message.createdAt, unreadCount: c._id === activeId ? 0 : (c.unreadCount || 0) + 1 }
+            : c
+        );
+        const sorted = [...updated].sort((a, b) => {
+          if (a.isPinned && !b.isPinned) return -1;
+          if (!a.isPinned && b.isPinned) return 1;
+          const aTime = a.lastMessageAt ? new Date(a.lastMessageAt) : new Date(a.createdAt);
+          const bTime = b.lastMessageAt ? new Date(b.lastMessageAt) : new Date(b.createdAt);
+          return bTime - aTime;
+        });
+        return { conversations: sorted };
+      });
     });
+
+    socket.on('message:edited', (data) => {
+      const activeId = get().selectedConversation?._id;
+      if (data.conversationId === activeId) {
+        set(state => ({
+          messages: state.messages.map(m =>
+            m._id === data.messageId ? { ...m, content: data.content, editedAt: data.editedAt } : m
+          ),
+        }));
+      }
+    });
+
+    socket.on('message:read', (data) => {
+      const activeId = get().selectedConversation?._id;
+      if (data.conversationId === activeId) {
+        const currentUserId = useAuthStore.getState().authUser?._id;
+        set(state => ({
+          messages: state.messages.map(m => {
+            const senderId = m.senderId?._id || m.senderId;
+            if (senderId !== currentUserId) return m;
+            return { ...m, readBy: [...(m.readBy || []), { userId: data.readBy, readAt: data.readAt }] };
+          }),
+        }));
+      }
+    });
+
+    socket.on('message:delivered', (data) => {
+      const activeId = get().selectedConversation?._id;
+      if (data.conversationId === activeId) {
+        const currentUserId = useAuthStore.getState().authUser?._id;
+        set(state => ({
+          messages: state.messages.map(m => {
+            const senderId = m.senderId?._id || m.senderId;
+            if (senderId !== currentUserId) return m;
+            if ((m.deliveredTo || []).some(d => d.userId === data.userId)) return m;
+            return { ...m, deliveredTo: [...(m.deliveredTo || []), { userId: data.userId, deliveredAt: new Date() }] };
+          }),
+        }));
+      }
+    });
+
+    socket.on('message:reacted', (data) => {
+      set(state => ({
+        messages: state.messages.map(m =>
+          m._id === data.messageId ? { ...m, reactions: data.reactions || [] } : m
+        ),
+      }));
+    });
+
+    socket.on('message:deleted', (data) => {
+      const currentUserId = useAuthStore.getState().authUser?._id;
+      if (data.userId !== currentUserId) return;
+      set(state => ({
+        messages: state.messages.filter(m => m._id !== data.messageId),
+      }));
+    });
+
+    socket.on('message:deleted-everyone', (data) => {
+      set(state => ({
+        messages: state.messages.map(m =>
+          m._id === data.messageId
+            ? { ...m, deletedForEveryone: true, content: '', mediaUrl: '', type: 'text', reactions: [], editedAt: null }
+            : m
+        ),
+      }));
+    });
+
+    socket.on('typing:start', (data) => {
+      const activeId = get().selectedConversation?._id;
+      if (data.conversationId === activeId) {
+        set(state => ({ typingUsers: { ...state.typingUsers, [data.userId]: data.username } }));
+      }
+    });
+
+    socket.on('typing:stop', (data) => {
+      const activeId = get().selectedConversation?._id;
+      if (data.conversationId === activeId) {
+        set(state => {
+          const newTyping = { ...state.typingUsers };
+          delete newTyping[data.userId];
+          return { typingUsers: newTyping };
+        });
+      }
+    });
+
+    socket.on('conversation:updated', (data) => {
+      set(state => ({
+        conversations: state.conversations.map(c =>
+          c._id === data.conversationId
+            ? { ...c, disappearingDuration: data.disappearingDuration, lastMessage: data.lastMessage, lastMessageAt: data.lastMessageAt }
+            : c
+        )
+      }));
+    });
+
+    socket.on('conversation:deleted', (data) => {
+      const activeId = get().selectedConversation?._id;
+      if (data.conversationId === activeId) {
+        set({ selectedConversation: null, messages: [] });
+      }
+      set(state => ({
+        conversations: state.conversations.filter(c => c._id !== data.conversationId)
+      }));
+    });
+
+    socket.on('user:blocked', (data) => {
+      set(state => {
+        const activeId = state.selectedConversation?._id;
+        const targetConv = state.conversations.find(c => c.otherUser?._id === data.byUserId);
+        const nextState = {};
+        if (targetConv) {
+          if (activeId === targetConv._id) {
+            nextState.selectedConversation = null;
+            nextState.messages = [];
+          }
+          nextState.conversations = state.conversations.filter(c => c._id !== targetConv._id);
+        }
+        return nextState;
+      });
+    });
+
+    set({ _isSocketInitialized: true });
   },
 
-  subscribeToTyping: (conversationId) => {
-    const socket = getSocket();
-    if (!socket) return;
-    const h = get()._getOrCreateHandlers(conversationId);
-    socket.on('typing:start', h.onTypingStart);
-    socket.on('typing:stop', h.onTypingStop);
-  },
-
-  unsubscribeFromTyping: (conversationId) => {
-    const socket = getSocket();
-    if (!socket) return;
-    const h = get()._handlers[conversationId];
-    if (!h) return;
-    socket.off('typing:start', h.onTypingStart);
-    socket.off('typing:stop', h.onTypingStop);
-  },
+  subscribeToMessages: (conversationId) => {},
+  unsubscribeFromMessages: (conversationId) => {},
+  subscribeToTyping: (conversationId) => {},
+  unsubscribeFromTyping: (conversationId) => {},
 
   emitTypingStart: (conversationId) => {
-    const socket = getSocket();
+    const socket = connectSocket();
     if (!socket) return;
     socket.emit('typing:start', { conversationId });
   },
 
   emitTypingStop: (conversationId) => {
-    const socket = getSocket();
+    const socket = connectSocket();
     if (!socket) return;
     socket.emit('typing:stop', { conversationId });
   },
 
   joinConversationRooms: () => {
-    const socket = getSocket();
+    const socket = connectSocket();
     const { conversations } = get();
     if (!socket || conversations.length === 0) return;
     const ids = conversations.map(c => c._id);
@@ -591,6 +744,7 @@ export const useChatStore = create((set, get) => ({
       typingUsers: {},
       editingMessage: null,
       _processedMessageIds: new Set(),
+      chatDisabled: false,
     });
   },
 }));

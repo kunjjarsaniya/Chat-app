@@ -52,6 +52,15 @@ export const markAsRead = async (req, res) => {
   }
 };
 
+export const clearNotifications = async (req, res) => {
+  try {
+    await Notification.deleteMany({ recipientId: req.user._id });
+    res.status(200).json({ message: 'All notifications cleared' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 export const deleteNotification = async (req, res) => {
   try {
     const notification = await Notification.findOneAndDelete({

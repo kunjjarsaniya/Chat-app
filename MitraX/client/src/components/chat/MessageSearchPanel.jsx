@@ -64,7 +64,7 @@ const MessageSearchPanel = ({ messages, query, setQuery, onClose, onScrollToMess
 
   const highlightText = (text, highlight) => {
     if (!highlight || !highlight.trim()) return text;
-    const parts = text.split(new RegExp(`(${highlight.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi'));
+    const parts = text.split(new RegExp(`(${highlight.replace(/[-\\^$*+?.()|[\]{}]/g, '\\$&')})`, 'gi'));
     return parts.map((part, index) =>
       part.toLowerCase() === highlight.toLowerCase() ? (
         <mark key={index} className="bg-brand-accent/30 text-brand-dark px-0.5 rounded-sm font-semibold">{part}</mark>
@@ -88,10 +88,10 @@ const MessageSearchPanel = ({ messages, query, setQuery, onClose, onScrollToMess
       animate={{ x: 0 }}
       exit={{ x: '100%' }}
       transition={{ type: 'spring', damping: 25, stiffness: 220 }}
-      className="fixed inset-y-0 right-0 z-50 lg:relative lg:inset-auto w-full sm:w-80 lg:w-[25%] xl:w-[20%] border-l border-border/80 bg-surface-glass backdrop-blur-xl h-full flex flex-col shrink-0 shadow-2xl select-none"
+      className="fixed inset-y-0 right-0 z-50 flex h-full w-full shrink-0 select-none flex-col border-l border-border/80 bg-surface-glass shadow-2xl backdrop-blur-xl sm:w-96 lg:relative lg:inset-auto lg:w-[340px] xl:w-[360px]"
     >
       {/* Header */}
-      <header className="h-16 border-b border-border/80 flex items-center justify-between px-4 shrink-0 bg-surface/90">
+      <header className="flex h-16 shrink-0 items-center justify-between border-b border-border/80 bg-surface/90 px-4">
         <h2 className="text-sm font-semibold tracking-tight text-text-primary flex items-center gap-2">
           <Search size={16} className="text-brand-accent" />
           Search Messages
@@ -106,7 +106,7 @@ const MessageSearchPanel = ({ messages, query, setQuery, onClose, onScrollToMess
       </header>
 
       {/* Search Input Area */}
-      <div className="p-4 border-b border-border/60 bg-surface/30 space-y-3 shrink-0">
+      <div className="shrink-0 space-y-3 border-b border-border/60 bg-surface/35 p-4">
         <div className="relative flex items-center">
           <Search size={14} className="absolute left-3 text-text-tertiary" />
           <input
@@ -165,11 +165,7 @@ const MessageSearchPanel = ({ messages, query, setQuery, onClose, onScrollToMess
             <button
               key={tab.id}
               onClick={() => setFilter(tab.id)}
-              className={`flex-1 py-3 px-1 text-center border-b-2 transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                filter === tab.id
-                  ? 'border-brand text-brand bg-brand-soft/10'
-                  : 'border-transparent text-text-tertiary hover:text-text-primary'
-              }`}
+            className={`tab-button flex cursor-pointer items-center justify-center gap-1 ${filter === tab.id ? 'tab-button-active' : ''}`}
             >
               <Icon size={12} />
               <span>{tab.label}</span>

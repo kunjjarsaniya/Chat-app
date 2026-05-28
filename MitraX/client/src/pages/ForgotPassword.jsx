@@ -61,9 +61,10 @@ const ForgotPassword = () => {
       title="MitraX Connect" 
       subtitle="Reset your password securely and get back to connecting with friends."
     >
-      <div className="text-center mb-8 lg:text-left">
-        <h2 className="text-3xl font-bold text-text-primary mb-2">Reset Password</h2>
-        <p className="text-text-secondary text-sm">
+      <div className="mb-8 text-center lg:text-left">
+        <p className="section-kicker mb-2">Account recovery</p>
+        <h2 className="mb-2 text-3xl font-bold text-text-primary">Reset Password</h2>
+        <p className="text-sm leading-6 text-text-secondary">
           {step === 1 ? "Enter your email to receive an OTP." : "Enter the OTP and your new password."}
         </p>
       </div>
@@ -182,7 +183,7 @@ const ForgotPassword = () => {
       </AnimatePresence>
 
       <div className="mt-8 flex justify-center">
-        <Link to="/login" className="flex items-center text-sm font-medium text-text-secondary hover:text-brand transition-colors">
+        <Link to="/login" className="flex items-center rounded-2xl px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-muted hover:text-brand">
           <ArrowLeft size={16} className="mr-2" /> Back to login
         </Link>
       </div>

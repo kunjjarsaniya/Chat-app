@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useCallback, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
 import { useChatStore } from '../store/useChatStore';
-import { getSocket } from '../lib/socket';
+import { connectSocket, getSocket } from '../lib/socket';
 import { ArrowLeft, User, Loader2, Trash2, Forward, X, ChevronDown, Search, MoreVertical, Volume2, VolumeX, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import MessageBubble from '../components/chat/MessageBubble';
@@ -26,7 +26,7 @@ const ChatThread = () => {
     subscribeToMessages, unsubscribeFromMessages,
     subscribeToTyping, unsubscribeFromTyping,
     emitTypingStart, emitTypingStop,
-    resetChat, getConversations,
+    resetChat, getConversations, chatDisabled,
     setEditingMessage, cancelEditing, canEditMessage, editMessage
   } = useChatStore();
 
@@ -52,7 +52,7 @@ const ChatThread = () => {
     if (!showHeaderMenu) return;
     const clickOutside = (e) => {
       if (headerMenuRef.current && !headerMenuRef.current.contains(e.target)) {
-        showHeaderMenu(false);
+        setShowHeaderMenu(false);
       }
     };
     document.addEventListener('mousedown', clickOutside);
@@ -76,20 +76,27 @@ const ChatThread = () => {
     setShowSearchPanel(false);
     setSearchQuery('');
 
-    const socket = getSocket();
+    const socket = connectSocket();
     if (socket) {
       socket.emit('join-conversations', [conversationId]);
+      
+      const handleConnect = () => {
+        socket.emit('join-conversations', [conversationId]);
+      };
+      
+      socket.on('connect', handleConnect);
+
+      subscribeToMessages(conversationId);
+      subscribeToTyping(conversationId);
+      markAsRead(conversationId);
+
+      return () => {
+        socket.off('connect', handleConnect);
+        unsubscribeFromMessages(conversationId);
+        unsubscribeFromTyping(conversationId);
+        resetChat();
+      };
     }
-
-    subscribeToMessages(conversationId);
-    subscribeToTyping(conversationId);
-    markAsRead(conversationId);
-
-    return () => {
-      unsubscribeFromMessages(conversationId);
-      unsubscribeFromTyping(conversationId);
-      resetChat();
-    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
 
@@ -320,18 +327,18 @@ const ChatThread = () => {
 
   return (
     <div className="flex h-full w-full overflow-hidden bg-background-primary">
-      {/* Sidebar on desktop, hidden on mobile */}
+      {/* Chats list sidebar on desktop */}
       <ConversationsSidebar className="hidden md:flex" />
 
       {/* Main chat viewport */}
-      <div className="flex-1 flex flex-col h-full min-h-0 overflow-hidden bg-background-primary relative">
-        <header className="app-header h-16 gap-3">
-          <div className="mx-auto flex w-full max-w-5xl items-center gap-3">
+      <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background-primary">
+        <header className="relative z-30 flex h-16 shrink-0 items-center gap-3 border-b border-border/75 bg-surface-glass px-4 backdrop-blur-xl">
+          <div className="flex w-full items-center gap-3">
             <button onClick={() => navigate('/')} className="md:hidden icon-btn h-10 w-10 shrink-0">
               <ArrowLeft size={20} />
             </button>
             <div className="flex min-w-0 flex-1 items-center gap-3 cursor-pointer" onClick={() => { setShowInfoPanel(prev => !prev); setShowSearchPanel(false); }}>
-              <div className="relative h-10 w-10 rounded-xl overflow-hidden shrink-0 bg-surface-muted border border-border shadow-sm">
+              <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-xl border border-border bg-surface-muted shadow-sm">
                 {otherUser?.avatarUrl ? (
                   <img src={otherUser.avatarUrl} alt={otherUser.name} className="w-full h-full object-cover" />
                 ) : (
@@ -344,7 +351,7 @@ const ChatThread = () => {
                 )}
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-text-primary flex items-center gap-1.5">
+                <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-text-primary">
                   {otherUser?.name || otherUser?.username || 'Chat'}
                   {currentConversation?.disappearingDuration > 0 && (
                     <Clock size={12} className="text-amber-500 animate-pulse shrink-0" title="Disappearing messages enabled" />
@@ -355,13 +362,13 @@ const ChatThread = () => {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 onClick={() => {
                   setShowSearchPanel(prev => !prev);
                   setShowInfoPanel(false);
                 }}
-                className={`icon-btn h-10 w-10 shrink-0 cursor-pointer ${showSearchPanel ? 'text-brand bg-brand-soft/20' : ''}`}
+                className={`icon-btn h-9 w-9 shrink-0 cursor-pointer rounded-xl ${showSearchPanel ? 'text-brand bg-brand-soft/20' : ''}`}
                 title="Search messages"
               >
                 <Search size={18} />
@@ -373,13 +380,13 @@ const ChatThread = () => {
                     e.stopPropagation();
                     setShowHeaderMenu(prev => !prev);
                   }}
-                  className={`icon-btn h-10 w-10 shrink-0 cursor-pointer ${showHeaderMenu ? 'text-brand bg-brand-soft/20' : ''}`}
+                  className={`icon-btn h-9 w-9 shrink-0 cursor-pointer rounded-xl ${showHeaderMenu ? 'text-brand bg-brand-soft/20' : ''}`}
                   title="Chat options"
                 >
                   <MoreVertical size={18} />
                 </button>
                 {showHeaderMenu && (
-                  <div className="absolute right-0 top-11 w-48 bg-surface border border-border shadow-soft rounded-xl py-1 z-[35] animate-in fade-in duration-100">
+                  <div className="menu-panel absolute right-0 top-11 z-[35] w-52 animate-in fade-in duration-100">
                     <button
                       onClick={() => {
                         setShowHeaderMenu(false);
@@ -437,19 +444,25 @@ const ChatThread = () => {
                 )}
               </div>
 
-              <div className="hidden rounded-full bg-brand-soft px-3 py-1 text-[11px] font-medium text-brand md:inline-flex shrink-0">
+              <div className="hidden shrink-0 rounded-full bg-brand-soft/70 px-3 py-1 text-[11px] font-medium text-brand md:inline-flex">
                 {otherUser?.isOnline ? 'Active now' : 'Direct message'}
               </div>
             </div>
           </div>
         </header>
 
+      {chatDisabled && (
+        <div className="sticky top-0 z-30 flex items-center gap-2 bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-sm text-amber-800">
+          <Clock size={16} className="shrink-0" />
+          <span>Old Chat avaliable but dont send new chat</span>
+        </div>
+      )}
       <main
         ref={messagesContainerRef}
         onScroll={handleScroll}
-        className="relative flex-1 min-h-0 overflow-y-auto bg-background-primary [background-image:linear-gradient(rgba(18,52,45,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(18,52,45,0.04)_1px,transparent_1px)] [background-size:28px_28px]"
+        className="relative min-h-0 flex-1 overflow-y-auto bg-[#fbfaf6] [background-image:linear-gradient(rgba(18,52,45,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(18,52,45,0.035)_1px,transparent_1px)] [background-size:24px_24px]"
       >
-        <div className="mx-auto w-full max-w-4xl 2xl:max-w-5xl px-2 pb-6 pt-3 sm:px-4">
+        <div className="mx-auto w-full max-w-4xl px-2 pb-6 pt-3 sm:px-5">
           {isMessagesLoading && messages.length === 0 ? (
             <div className="flex flex-col gap-4 py-6 w-full animate-pulse">
               {[...Array(6)].map((_, i) => {
@@ -509,8 +522,8 @@ const ChatThread = () => {
                 return (
                   <React.Fragment key={msg._id || index}>
                     {shouldShowDate(index) && (
-                      <div className="flex justify-center py-4 sticky top-0 z-10">
-                        <span className="text-[11px] font-semibold text-text-secondary bg-surface-glass backdrop-blur-xl border border-border/70 shadow-sm px-4 py-1.5 rounded-full">
+                      <div className="sticky top-0 z-10 flex justify-center py-4">
+                        <span className="rounded-full border border-border/70 bg-surface/85 px-4 py-1.5 text-[11px] font-semibold text-text-secondary shadow-sm backdrop-blur-xl">
                           {formatDateGroup(msg.createdAt)}
                         </span>
                       </div>
@@ -561,7 +574,7 @@ const ChatThread = () => {
               exit={{ y: 100, opacity: 0 }}
               className="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 w-full max-w-lg px-4"
             >
-              <div className="glass-panel flex items-center justify-between p-4 rounded-3xl shadow-2xl border border-white/20 bg-surface-glass/90">
+              <div className="glass-panel flex items-center justify-between rounded-2xl border border-white/60 bg-surface-glass/90 p-4 shadow-2xl">
                 <div className="flex items-center gap-4">
                   <button 
                     onClick={exitSelectionMode}
@@ -585,7 +598,7 @@ const ChatThread = () => {
                   <button 
                     onClick={handleBulkForward}
                     disabled={selectedMessages.length === 0}
-                    className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-brand text-white shadow-lg shadow-brand/20 transition-all hover:bg-brand-light active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
+                    className="btn-primary w-auto px-4 py-2"
                   >
                     <Forward size={18} />
                     <span className="text-xs font-semibold">Forward</span>
@@ -593,7 +606,7 @@ const ChatThread = () => {
                   <button 
                     onClick={handleBulkDelete}
                     disabled={selectedMessages.length === 0}
-                    className="p-2.5 rounded-2xl bg-surface-muted text-red-500 hover:bg-red-50 transition-all active:scale-95 disabled:opacity-50"
+                    className="icon-btn h-10 w-10 bg-surface-muted text-text-danger hover:bg-red-50"
                     title="Delete for me"
                   >
                     <Trash2 size={20} />
@@ -632,7 +645,7 @@ const ChatThread = () => {
           <ChatInput
             onSend={handleSend}
             onSendMedia={handleSendMedia}
-            disabled={isSendingMessage}
+            disabled={isSendingMessage || chatDisabled}
             onTypingStart={handleTypingStart}
             onTypingStop={handleTypingStop}
             replyTo={replyToMessage}
@@ -660,6 +673,10 @@ const ChatThread = () => {
             user={otherUser}
             messages={messages}
             onClose={() => setShowInfoPanel(false)}
+            onSearchClick={() => {
+              setShowSearchPanel(true);
+              setShowInfoPanel(false);
+            }}
           />
         )}
         {showSearchPanel && (

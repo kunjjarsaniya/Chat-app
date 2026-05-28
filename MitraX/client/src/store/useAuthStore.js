@@ -112,6 +112,18 @@ export const useAuthStore = create((set) => ({
     }
   },
 
+  deleteAccount: async () => {
+    try {
+      await axiosInstance.delete('/users/me');
+      set({ authUser: null });
+      toast.success('Account deleted successfully');
+      return true;
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to delete account');
+      return false;
+    }
+  },
+
   updateCounts: (followersCount, followingCount) => {
     set(state => ({
       authUser: state.authUser ? { ...state.authUser, followersCount, followingCount } : null

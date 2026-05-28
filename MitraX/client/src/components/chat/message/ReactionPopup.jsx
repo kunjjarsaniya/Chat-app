@@ -61,7 +61,7 @@ const ReactionPopup = ({ triggerRect, emoji, reactors, currentUserId, onRemove, 
       exit={{ opacity: 0, scale: 0.85, y: 8 }}
       transition={{ duration: 0.12 }}
       style={{ position: 'fixed', top: position.top, left: position.left, zIndex: 9999 }}
-      className="bg-surface border border-border rounded-xl shadow-2xl overflow-hidden min-w-[160px]"
+      className="min-w-[160px] overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
     >
       <div className="px-3 py-2 border-b border-border/50 flex items-center gap-2 bg-surface-muted/50">
         <span className="text-lg">{emoji}</span>

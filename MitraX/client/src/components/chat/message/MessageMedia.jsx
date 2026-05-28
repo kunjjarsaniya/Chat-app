@@ -1,8 +1,10 @@
 import { useState, useRef } from 'react';
-import { FileText, Download, Play, Pause } from 'lucide-react';
+import { FileText, Download, Play, Pause, User } from 'lucide-react';
 import ImageLightbox from '../ImageLightbox';
 
-const MessageMedia = ({ message, isOwn, onLoad }) => {
+const WAVEFORM_PRESETS = [25, 40, 20, 30, 50, 70, 45, 30, 25, 35, 55, 75, 85, 60, 40, 30, 45, 65, 80, 70, 50, 35, 40, 55, 65, 50, 30, 25, 20, 30, 45, 50, 35, 25, 15];
+
+const MessageMedia = ({ message, isOwn, onLoad, statusIcon }) => {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -28,7 +30,7 @@ const MessageMedia = ({ message, isOwn, onLoad }) => {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(blobUrl);
-    } catch (err) {
+    } catch {
       window.open(url, '_blank');
     }
   };
@@ -62,7 +64,7 @@ const MessageMedia = ({ message, isOwn, onLoad }) => {
   };
 
   if (type === 'image') return (
-    <div className="group/media relative rounded-lg overflow-hidden">
+    <div className="group/media relative overflow-hidden rounded-xl">
       <img src={mediaUrl} alt={content || 'Image'} loading="lazy"
         className="max-w-full block cursor-pointer hover:brightness-95 transition-all"
         style={{ maxHeight: 280, objectFit: 'cover', width: '100%' }}
@@ -80,7 +82,7 @@ const MessageMedia = ({ message, isOwn, onLoad }) => {
   );
 
   if (type === 'video') return (
-    <div className="group/media relative rounded-lg overflow-hidden">
+    <div className="group/media relative overflow-hidden rounded-xl">
       <video src={mediaUrl} controls preload="metadata" onLoadedData={onLoad}
         className="max-w-full block" style={{ maxHeight: 280 }}>
         Your browser does not support video.
@@ -96,12 +98,18 @@ const MessageMedia = ({ message, isOwn, onLoad }) => {
   );
 
   if (type === 'audio') {
-    const playerBg = isOwn ? 'bg-brand/10 border-brand/20' : 'bg-surface-muted border-border';
-    const accentColor = isOwn ? 'accent-brand' : 'accent-brand-accent';
-    const textCol = isOwn ? 'text-brand' : 'text-text-primary';
+    const durationText = formatTime(duration);
+    const timeText = formatTime(currentTime);
+    const progressPercent = duration ? (currentTime / duration) * 100 : 0;
+    const barsCount = WAVEFORM_PRESETS.length;
+    const activeBars = Math.floor((currentTime / (duration || 1)) * barsCount);
+    
+    const sender = message.senderId;
+    const avatarUrl = sender?.avatarUrl;
+    const senderName = sender?.name || sender?.username || 'User';
 
     return (
-      <div className={`flex items-center gap-3 px-3 py-2.5 rounded-xl border ${playerBg} w-[280px] max-w-full`}>
+      <div className="flex w-[320px] max-w-full gap-3 px-3 py-3 select-none text-sm bg-transparent">
         <audio
           ref={audioRef}
           src={mediaUrl}
@@ -120,43 +128,118 @@ const MessageMedia = ({ message, isOwn, onLoad }) => {
           }}
         />
         
-        <button
-          type="button"
-          onClick={togglePlay}
-          className="w-8 h-8 rounded-full bg-brand flex items-center justify-center shrink-0 hover:bg-brand-light transition-colors text-white"
-        >
-          {isPlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} className="ml-0.5" fill="currentColor" />}
-        </button>
-
-        <div className="flex-1 flex flex-col gap-1 min-w-0">
-          <input
-            type="range"
-            min={0}
-            max={duration || 1}
-            step={0.05}
-            value={currentTime}
-            onChange={(e) => {
-              const newTime = parseFloat(e.target.value);
-              setCurrentTime(newTime);
-              if (audioRef.current) {
-                audioRef.current.currentTime = newTime;
-              }
-            }}
-            className={`w-full h-1 rounded-lg appearance-none cursor-pointer ${accentColor}`}
-          />
-          <div className="flex justify-between items-center text-[10px] text-text-tertiary tabular-nums font-medium font-mono">
-            <span>{formatTime(currentTime)}</span>
-            <span>{formatTime(duration)}</span>
+        {/* Left side: Avatar + Mic overlay */}
+        <div className="relative shrink-0 w-11 h-11">
+          <div className={`w-full h-full rounded-full overflow-hidden flex items-center justify-center border ${isOwn ? 'bg-white/10 border-white/20' : 'bg-surface-muted border-border'}`}>
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={senderName} className="w-full h-full object-cover" />
+            ) : (
+              <User size={20} className={isOwn ? 'text-white/60' : 'text-text-secondary'} />
+            )}
+          </div>
+          <div className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center shadow-sm border ${isOwn ? 'bg-brand-accent border-brand' : 'bg-brand-accent border-surface'}`}>
+            <svg viewBox="0 0 24 24" className="w-3 h-3 text-white" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+              <path d="M19 10v1a7 7 0 0 1-14 0v-1" />
+              <line x1="12" x2="12" y1="19" y2="22" />
+            </svg>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSpeedChange}
-          className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-black/5 hover:bg-black/10 transition-colors shrink-0 ${textCol}`}
-        >
-          {playbackRate}x
-        </button>
+        {/* Right side: Audio controls stacked vertically */}
+        <div className="flex-1 flex flex-col justify-between min-w-0">
+          {/* Top row: Play + Waveform */}
+          <div className="flex items-center gap-2.5 h-8">
+            <button
+              type="button"
+              onClick={togglePlay}
+              className="flex h-8 w-8 shrink-0 items-center justify-center bg-transparent transition-transform active:scale-90 cursor-pointer"
+            >
+              {isPlaying ? (
+                <Pause size={18} className={isOwn ? 'text-white' : 'text-text-primary'} fill="currentColor" />
+              ) : (
+                <Play size={18} className={`ml-0.5 ${isOwn ? 'text-white' : 'text-text-primary'}`} fill="currentColor" />
+              )}
+            </button>
+
+            {/* Custom interactive waveform */}
+            <div className="relative flex-1 h-8 flex items-center">
+              <div className="flex items-end gap-[2px] w-full h-5 pb-[2px] justify-between">
+                {WAVEFORM_PRESETS.map((h, i) => {
+                  const isActive = i < activeBars;
+                  return (
+                    <div
+                      key={i}
+                      className="w-[2.5px] rounded-full transition-colors duration-75"
+                      style={{
+                        height: `${h}%`,
+                        backgroundColor: isActive
+                          ? (isOwn ? '#FFFFFF' : '#12342D')
+                          : (isOwn ? 'rgba(255, 255, 255, 0.3)' : 'rgba(18, 52, 45, 0.25)')
+                      }}
+                    />
+                  );
+                })}
+              </div>
+
+              {/* Playhead indicator dot */}
+              {duration > 0 && (
+                <div
+                  className="absolute w-3 h-3 rounded-full shadow-md pointer-events-none"
+                  style={{
+                    left: `calc(${progressPercent}% - 6px)`,
+                    backgroundColor: isOwn ? '#FFFFFF' : '#12342D',
+                    top: 'calc(50% - 6px)'
+                  }}
+                />
+              )}
+
+              {/* Invisible range slider for seeking */}
+              <input
+                type="range"
+                min={0}
+                max={duration || 1}
+                step={0.01}
+                value={currentTime}
+                onChange={(e) => {
+                  const newTime = parseFloat(e.target.value);
+                  setCurrentTime(newTime);
+                  if (audioRef.current) {
+                    audioRef.current.currentTime = newTime;
+                  }
+                }}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+              />
+            </div>
+
+            {/* Speed Multiplier Button */}
+            <button
+              type="button"
+              onClick={handleSpeedChange}
+              className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-black/5 hover:bg-black/10 transition-colors shrink-0 cursor-pointer ${isOwn ? 'text-white' : 'text-text-primary'}`}
+            >
+              {playbackRate}x
+            </button>
+          </div>
+
+          {/* Bottom row: Time + Metadata (timestamp & status ticks) */}
+          <div className="flex items-center justify-between mt-1 text-[11px]">
+            <span className={`font-mono font-medium ${isOwn ? 'text-white/60' : 'text-text-tertiary'}`}>
+              {isPlaying ? timeText : durationText}
+            </span>
+
+            <div className="flex items-center gap-1 font-sans">
+              <span className={isOwn ? 'text-white/60' : 'text-text-tertiary'}>
+                {new Date(message.createdAt).toLocaleTimeString('en-US', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  hour12: true
+                }).toLowerCase()}
+              </span>
+              {isOwn && <span className="inline-flex items-center">{statusIcon}</span>}
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -164,18 +247,32 @@ const MessageMedia = ({ message, isOwn, onLoad }) => {
   if (type === 'file') {
     const fileName = content || 'Document';
     const ext = fileName.split('.').pop()?.toUpperCase() || 'FILE';
+    const formattedTime = new Date(message.createdAt).toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    }).toLowerCase();
+
     return (
-      <a href={mediaUrl} target="_blank" rel="noopener noreferrer"
-        className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface-muted/30 transition-colors no-underline">
-        <div className="w-10 h-10 rounded-lg bg-brand-soft/30 flex items-center justify-center shrink-0">
-          <FileText size={20} className="text-brand" />
+      <div className="flex flex-col w-[280px] max-w-full select-none text-sm bg-transparent">
+        <a href={mediaUrl} target="_blank" rel="noopener noreferrer"
+          className={`flex items-center gap-3 px-3 pt-3 pb-2 transition-colors no-underline rounded-t-[inherit] ${isOwn ? 'hover:bg-white/10' : 'hover:bg-black/5'}`}>
+          <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${isOwn ? 'bg-white/15' : 'bg-brand-soft/50'}`}>
+            <FileText size={20} className={isOwn ? 'text-white' : 'text-brand'} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className={`text-sm font-medium truncate ${isOwn ? 'text-white' : 'text-text-primary'}`}>{fileName}</p>
+            <p className={`text-[11px] font-medium ${isOwn ? 'text-white/60' : 'text-text-tertiary'}`}>{ext}</p>
+          </div>
+          <Download size={16} className={isOwn ? 'text-white/80 shrink-0' : 'text-text-secondary shrink-0'} />
+        </a>
+        <div className="flex items-center justify-end gap-1 px-3 pb-1.5 text-[10px]">
+          <span className={isOwn ? 'text-white/60' : 'text-text-tertiary'}>
+            {formattedTime}
+          </span>
+          {isOwn && <span className="inline-flex items-center">{statusIcon}</span>}
         </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-text-primary truncate">{fileName}</p>
-          <p className="text-[11px] text-text-tertiary">{ext}</p>
-        </div>
-        <Download size={16} className="text-text-secondary shrink-0" />
-      </a>
+      </div>
     );
   }
 

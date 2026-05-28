@@ -34,9 +34,10 @@ const Login = () => {
       title="MitraX Connect" 
       subtitle="Unleash your social potential with MitraX's secure and animated chat platform."
     >
-      <div className="text-center mb-8 sm:mb-10 lg:text-left">
-        <h2 className="text-3xl font-bold text-text-primary mb-2">Sign in</h2>
-        <p className="text-text-secondary">Welcome back! Please enter your details.</p>
+      <div className="mb-8 text-center sm:mb-10 lg:text-left">
+        <p className="section-kicker mb-2">Welcome back</p>
+        <h2 className="mb-2 text-3xl font-bold text-text-primary">Sign in</h2>
+        <p className="text-sm leading-6 text-text-secondary">Enter your details to continue your conversations.</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
@@ -91,7 +92,7 @@ const Login = () => {
         </motion.button>
       </form>
 
-      <div className="mt-8 relative">
+      <div className="relative mt-8">
         <div className="absolute inset-0 flex items-center">
           <div className="w-full border-t border-border"></div>
         </div>
@@ -107,14 +108,14 @@ const Login = () => {
           transition={{ duration: 0.14 }}
           onClick={() => gLogin()}
           type="button"
-          className="w-full flex items-center justify-center gap-3 bg-surface/90 border border-border text-text-primary font-semibold py-2.5 rounded-xl shadow-sm transition-all duration-150 hover:bg-surface"
+          className="btn-secondary"
         >
           <img src="https://www.svgrepo.com/show/475656/google-color.svg" alt="Google" className="w-5 h-5" />
           Sign in with Google
         </motion.button>
       </div>
 
-      <p className="text-center text-text-secondary mt-10 text-sm">
+      <p className="mt-10 text-center text-sm text-text-secondary">
         Are you new?{' '}
         <Link to="/register" className="text-brand hover:text-brand-dark font-semibold transition-colors">
           Create an Account

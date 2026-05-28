@@ -1,16 +1,35 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Pin, VolumeX, ChevronDown, Clock } from 'lucide-react';
+import { User, Pin, VolumeX, ChevronDown, Clock, Check, CheckCheck } from 'lucide-react';
 import { useChatStore } from '../../store/useChatStore';
+import { useAuthStore } from '../../store/useAuthStore';
 
 const ConversationCard = ({ conversation, isActive, isCollapsed }) => {
   const navigate = useNavigate();
   const { otherUser, lastMessage, lastMessageAt, unreadCount, isPinned, isMuted, disappearingDuration } = conversation;
   const { pinConversation, muteConversation, setDisappearingDuration } = useChatStore();
+  const currentUserId = useAuthStore((s) => s.authUser?._id);
 
   const [showMenu, setShowMenu] = useState(false);
   const [showDisappearingSubmenu, setShowDisappearingSubmenu] = useState(false);
   const menuRef = useRef(null);
+
+  const statusIcon = () => {
+    if (!lastMessage || lastMessage.deletedForEveryone) return null;
+    const senderId = lastMessage.senderId?._id || lastMessage.senderId;
+    if (senderId !== currentUserId) return null;
+
+    const isRead = (lastMessage.readBy || []).length > 0;
+    const isDelivered = (lastMessage.deliveredTo || []).length > 0;
+
+    if (isRead) {
+      return <CheckCheck size={14} className="text-brand-accent inline shrink-0" />;
+    }
+    if (isDelivered) {
+      return <CheckCheck size={14} className="text-text-tertiary inline shrink-0" />;
+    }
+    return <Check size={14} className="text-text-tertiary inline shrink-0" />;
+  };
 
   useEffect(() => {
     if (!showMenu) {
@@ -60,18 +79,21 @@ const ConversationCard = ({ conversation, isActive, isCollapsed }) => {
   return (
     <div
       onClick={() => navigate(`/chat/${conversation._id}`)}
-      className={`list-row w-full flex items-center gap-3 p-3 py-2.5 text-left border-l-[3px] transition-all duration-150 cursor-pointer relative group ${
+      className={`group relative flex w-full cursor-pointer items-center transition-all duration-150 ${
         isActive
-          ? 'bg-brand-soft/40 border-brand-accent text-brand font-medium shadow-[inset_1px_0_0_rgba(16,185,129,0.1)]'
-          : 'border-transparent hover:bg-surface-muted/60'
-      } ${isCollapsed ? 'justify-center px-1' : ''}`}
+          ? 'bg-brand-soft/45 font-medium text-brand'
+          : 'hover:bg-surface-muted/55'
+      } ${isCollapsed ? 'justify-center p-2' : 'p-3 py-2.5 gap-3 text-left'}`}
     >
-      <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-border shrink-0 bg-surface-muted">
+      {isActive && (
+        <div className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-brand-accent" />
+      )}
+      <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-border bg-surface-muted">
         {otherUser?.avatarUrl ? (
           <img src={otherUser.avatarUrl} alt={otherUser.name} className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
-            <User size={22} className="text-text-secondary" />
+            <User size={18} className="text-text-secondary" />
           </div>
         )}
         {otherUser?.isOnline && (
@@ -91,22 +113,23 @@ const ConversationCard = ({ conversation, isActive, isCollapsed }) => {
 
       {!isCollapsed && (
         <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-text-primary truncate">
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate text-sm font-semibold text-text-primary">
               {otherUser?.name || 'Unknown User'}
             </p>
             <span className="text-[10px] text-text-tertiary shrink-0 ml-2">{formatTime(lastMessageAt)}</span>
           </div>
           <div className="flex items-center justify-between mt-0.5 relative group/row">
-            <p className={`text-xs truncate ${unreadCount > 0 ? 'text-text-primary font-medium' : 'text-text-tertiary'} pr-6`}>
-              {lastMessagePreview()}
-            </p>
+            <div className={`flex items-center gap-1 truncate pr-6 text-[11px] ${unreadCount > 0 ? 'font-medium text-text-primary' : 'text-text-tertiary'}`}>
+              {statusIcon()}
+              <span className="truncate">{lastMessagePreview()}</span>
+            </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {disappearingDuration > 0 && <Clock size={12} className="text-amber-500 animate-pulse" title="Disappearing messages enabled" />}
               {isMuted && <VolumeX size={12} className="text-text-tertiary" />}
               {isPinned && <Pin size={12} className="text-brand-accent fill-brand-accent/20" />}
               {unreadCount > 0 && (
-                <span className="bg-brand text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full min-w-[18px] text-center">
+                <span className="min-w-[18px] rounded-full bg-brand px-1.5 py-0.5 text-center text-[10px] font-bold text-white">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
@@ -131,7 +154,7 @@ const ConversationCard = ({ conversation, isActive, isCollapsed }) => {
       {showMenu && !isCollapsed && (
         <div
           ref={menuRef}
-          className="absolute right-3 top-10 w-44 bg-surface border border-border shadow-soft rounded-xl py-1 z-30 animate-in fade-in duration-100"
+          className="menu-panel absolute right-3 top-10 z-30 w-44 animate-in fade-in duration-100"
           onClick={(e) => e.stopPropagation()}
         >
           {!showDisappearingSubmenu ? (
