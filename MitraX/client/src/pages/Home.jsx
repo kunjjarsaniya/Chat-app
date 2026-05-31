@@ -1,16 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useChatStore } from '../store/useChatStore';
-import { useAuthStore } from '../store/useAuthStore';
-import { MessageSquare, Search, Bell, User, Plus, Database, Calendar, ChevronRight, ArrowRight, Compass } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { MessageSquare, Search, Bell, User, Plus, Database, Calendar, ArrowRight, Compass } from 'lucide-react';
 import ConversationCard from '../components/chat/ConversationCard';
 import ConversationsSidebar from '../components/chat/ConversationsSidebar';
 import { axiosInstance } from '../lib/axios';
+import toast from 'react-hot-toast';
 
 const Home = () => {
   const navigate = useNavigate();
-  const { authUser } = useAuthStore();
   const { conversations, isConversationsLoading, getConversations } = useChatStore();
   
   const [searchQuery, setSearchQuery] = useState('');

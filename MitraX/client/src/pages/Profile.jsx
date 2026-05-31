@@ -30,7 +30,7 @@ const Profile = () => {
 
   useEffect(() => {
     getPendingRequests();
-  }, []);
+  }, [getPendingRequests]);
 
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState('');
@@ -62,7 +62,7 @@ const Profile = () => {
     return () => {
       if (usernameTimerRef.current) clearTimeout(usernameTimerRef.current);
     };
-  }, [username, usernameDirty, authUser]);
+  }, [username, usernameDirty, authUser, checkUsername, resetUsernameCheck]);
 
   const handleAvatarSelect = (e) => {
     const file = e.target.files?.[0];

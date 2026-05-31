@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { X, ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -8,6 +8,16 @@ const ImageLightbox = ({ mediaList = [], initialIndex = 0, onClose }) => {
   // If mediaList is empty, fall back to single item behavior
   const list = mediaList.length > 0 ? mediaList : [];
   const currentMedia = list[currentIndex] || null;
+
+  const handlePrev = useCallback((e) => {
+    e?.stopPropagation();
+    setCurrentIndex((prev) => (prev === 0 ? list.length - 1 : prev - 1));
+  }, [list.length]);
+
+  const handleNext = useCallback((e) => {
+    e?.stopPropagation();
+    setCurrentIndex((prev) => (prev === list.length - 1 ? 0 : prev + 1));
+  }, [list.length]);
 
   useEffect(() => {
     const handleKey = (e) => {
@@ -23,17 +33,7 @@ const ImageLightbox = ({ mediaList = [], initialIndex = 0, onClose }) => {
       document.removeEventListener('keydown', handleKey);
       document.body.style.overflow = '';
     };
-  }, [currentIndex, list.length]);
-
-  const handlePrev = (e) => {
-    e?.stopPropagation();
-    setCurrentIndex((prev) => (prev === 0 ? list.length - 1 : prev - 1));
-  };
-
-  const handleNext = (e) => {
-    e?.stopPropagation();
-    setCurrentIndex((prev) => (prev === list.length - 1 ? 0 : prev + 1));
-  };
+  }, [currentIndex, list.length, handlePrev, handleNext, onClose]);
 
   const handleDownload = async (e) => {
     e.stopPropagation();

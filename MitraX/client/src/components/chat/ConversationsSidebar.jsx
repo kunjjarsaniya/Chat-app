@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useChatStore } from '../../store/useChatStore';
-import { LogOut, Search, MessageCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, MessageCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import ConversationCard from './ConversationCard';
 
 const ConversationsSkeleton = ({ isCollapsed }) => {
@@ -34,7 +34,7 @@ const ConversationsSkeleton = ({ isCollapsed }) => {
 const ConversationsSidebar = ({ className = '' }) => {
   const navigate = useNavigate();
   const { conversationId } = useParams();
-  const { authUser, logout } = useAuthStore();
+  const { authUser } = useAuthStore();
   const {
     conversations,
     isConversationsLoading,

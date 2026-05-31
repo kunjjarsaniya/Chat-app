@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useCallback, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
 import { useChatStore } from '../store/useChatStore';
-import { connectSocket, getSocket } from '../lib/socket';
+import { connectSocket } from '../lib/socket';
 import { ArrowLeft, User, Loader2, Trash2, Forward, X, ChevronDown, Search, MoreVertical, Volume2, VolumeX, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import MessageBubble from '../components/chat/MessageBubble';
@@ -123,7 +123,7 @@ const ChatThread = () => {
       }
     }
     prevMessagesLengthRef.current = messages.length;
-  }, [messages.length, authUser?._id]);
+  }, [messages, authUser?._id]);
 
   const currentConversation = selectedConversation || conversations.find(
     (conversation) => conversation._id === conversationId
@@ -150,7 +150,7 @@ const ChatThread = () => {
         });
       });
     }
-  }, [hasMoreMessages, isMessagesLoading, nextCursor, conversationId]);
+  }, [hasMoreMessages, isMessagesLoading, nextCursor, conversationId, getMessages]);
 
   const handleSend = async (content, replyToId = null) => {
     await sendMessage(conversationId, content, replyToId);

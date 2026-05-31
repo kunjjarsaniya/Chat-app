@@ -94,7 +94,7 @@ const Notifications = () => {
       }
     };
     fetchNotifications();
-  }, []);
+  }, [getPendingRequests]);
 
   const allEmpty = !loading && notifications.length === 0 && followRequests.length === 0;
 

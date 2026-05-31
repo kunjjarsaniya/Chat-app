@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFollowStore } from '../store/useFollowStore';
-import { Search, User, Loader2, ArrowLeft, Users, X, Compass, Badge, ShieldAlert, Sparkles, UserPlus } from 'lucide-react';
+import { Search, User, Loader2, ArrowLeft, Users, X, Compass, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 import UserSearchCard from '../components/follow/UserSearchCard';
 
@@ -29,7 +29,7 @@ const Discover = () => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [query]);
+  }, [query, clearSearch, searchUsers]);
 
   const handleClear = () => {
     setQuery('');

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, User, ShieldCheck, Clock, Image as ImageIcon, Volume2, VolumeX, Search, Ban, Calendar, Eye } from 'lucide-react';
+import { X, User, ShieldCheck, Image as ImageIcon, Volume2, VolumeX, Search, Ban, Calendar } from 'lucide-react';
 import ImageLightbox from './ImageLightbox';
 import { useChatStore } from '../../store/useChatStore';
 import toast from 'react-hot-toast';
@@ -14,15 +14,6 @@ const ChatInfoPanel = ({ conversation, user, messages, onClose, onSearchClick })
   // Extract shared media and documents from messages
   const mediaFiles = messages.filter(m => (m.type === 'image' || m.type === 'video') && m.mediaUrl);
   const docFiles = messages.filter(m => m.type === 'file' && m.mediaUrl);
-
-  const getDisappearingLabel = (duration) => {
-    switch (duration) {
-      case 86400: return '24 Hours';
-      case 604800: return '7 Days';
-      case 7776000: return '90 Days';
-      default: return 'Off';
-    }
-  };
 
   const handleBlock = () => {
     toast.error(`Blocked ${user?.name || 'user'}. (Mock action)`);

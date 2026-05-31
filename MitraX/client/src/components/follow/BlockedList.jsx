@@ -10,7 +10,7 @@ const BlockedList = ({ isOpen, onClose }) => {
     if (isOpen) {
       getBlockedUsers();
     }
-  }, [isOpen]);
+  }, [isOpen, getBlockedUsers]);
 
   if (!isOpen) return null;
 

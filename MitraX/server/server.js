@@ -35,8 +35,7 @@ const allowedOrigins = [
 app.use(cors({
   origin: (origin, cb) => {
     if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
-    // Allow requests with no origin (server-to-server, mobile apps, curl)
-    cb(null, true);
+    cb(new Error('Not allowed by CORS'));
   },
   credentials: true
 }));
@@ -60,6 +59,7 @@ app.get('/api/health', (req, res) => {
   const dbState = mongoose.connection.readyState;
   const dbStatus = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
   res.json({
+    success: true,
     status: 'ok',
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
@@ -68,12 +68,31 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Root route
+app.get('/', (req, res) => {
+  const dbState = mongoose.connection.readyState;
+  const dbStatus = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
+  res.json({
+    success: true,
+    message: 'MitraX API is running',
+    environment: process.env.NODE_ENV || 'development',
+    database: dbStatus[dbState] || 'unknown',
+    uptime: process.uptime()
+  });
+});
+
+// 404 handler — unmatched routes
+app.use((req, res) => {
+  res.status(404).json({ success: false, message: 'Route not found.' });
+});
+
 // Error Handling
 app.use((err, req, res, next) => {
   const statusCode = res.statusCode === 200 ? 500 : res.statusCode;
   res.status(statusCode);
   res.json({
-    message: err.message,
+    success: false,
+    message: err.message || 'Internal server error',
     stack: process.env.NODE_ENV === 'production' ? null : err.stack,
   });
 });

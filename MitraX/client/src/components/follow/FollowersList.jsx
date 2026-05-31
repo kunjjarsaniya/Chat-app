@@ -12,7 +12,7 @@ const FollowersList = ({ isOpen, onClose }) => {
       getFollowers(1);
       getFollowing(1);
     }
-  }, [isOpen]);
+  }, [isOpen, getFollowers, getFollowing]);
 
   if (!isOpen) return null;
 

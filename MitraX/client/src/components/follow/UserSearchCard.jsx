@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFollowStore } from '../../store/useFollowStore';
-import { User, UserPlus, Check, X, Loader2, ShieldBan, ShieldOff } from 'lucide-react';
+import { User, UserPlus, Check, X, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const UserSearchCard = ({ user }) => {

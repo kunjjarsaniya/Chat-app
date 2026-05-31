@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { axiosInstance } from '../lib/axios';
-import { connectSocket, getSocket } from '../lib/socket';
+import { connectSocket } from '../lib/socket';
 import { useAuthStore } from './useAuthStore';
 import toast from 'react-hot-toast';
 
@@ -706,10 +706,10 @@ export const useChatStore = create((set, get) => ({
     set({ _isSocketInitialized: true });
   },
 
-  subscribeToMessages: (conversationId) => {},
-  unsubscribeFromMessages: (conversationId) => {},
-  subscribeToTyping: (conversationId) => {},
-  unsubscribeFromTyping: (conversationId) => {},
+  subscribeToMessages: () => {},
+  unsubscribeFromMessages: () => {},
+  subscribeToTyping: () => {},
+  unsubscribeFromTyping: () => {},
 
   emitTypingStart: (conversationId) => {
     const socket = connectSocket();
